@@ -8,8 +8,7 @@
 // Sans lien (juste du texte) : recherche YouTube et envoie la vidéo.
 // Aucune inscription n'est demandée.
 // Le téléchargement lui-même est délégué aux plugins existants
-// (descargas-ytv.js, descargas-ig.js, descargas-facebook.js,
-// descargas-tiktok.js) : un seul code de téléchargement par plateforme,
+// (osly-download.js) : un seul code de téléchargement par plateforme,
 // avec toutes leurs solutions de repli déjà en place.
 let handler = async (m, {conn, args, text, usedPrefix, command}) => {
   const p = usedPrefix || '.'
@@ -22,23 +21,23 @@ let handler = async (m, {conn, args, text, usedPrefix, command}) => {
   let target = null
   let cmd = null
   if (/youtu\.?be|youtube\.com/i.test(url)) {
-    target = './descargas-ytv.js'
+    target = './osly-download.js'
     cmd = 'ytmp4'
   } else if (/instagram\.com/i.test(url)) {
-    target = './descargas-ig.js'
+    target = './osly-download.js'
     cmd = 'insta'
   } else if (/facebook\.com|fb\.watch|fb\.com/i.test(url)) {
-    target = './descargas-facebook.js'
+    target = './osly-download.js'
     cmd = 'facebk'
   } else if (/tiktok\.com/i.test(url)) {
-    target = './descargas-tiktok.js'
+    target = './osly-download.js'
     cmd = 'tiktok'
   } else if (/^https?:\/\//i.test(url)) {
     return conn.sendMessage(m.chat, {text: `❌ Je ne reconnais pas ce lien.\n\n.play supporte : YouTube, Instagram, Facebook et TikTok.\nExemple : ${p}play https://youtu.be/xxxxxxxxxxx`}, {quoted: m})
   } else {
     // Pas un lien : recherche YouTube avec le texte donné.
     url = raw
-    target = './descargas-ytv.js'
+    target = './osly-download.js'
     cmd = 'ytmp4'
   }
   try {

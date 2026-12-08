@@ -812,17 +812,13 @@ command: 'serbot'
 // touches startup, linking or basic messaging.
 // CUSTOM MENU (Dec 2026, owner Oussama): only the commands he listed stay.
 // LIGHT_ENABLED_FILES re-enables exactly the files those commands need —
-// the 5 downloaders, Google search, the audios menu, the voice effects,
+// the new downloader (osly-download.js), Google search, the audios menu, the voice effects,
 // .play (universal downloader) and the no-register reply.
 // Adult (+18) content is NEVER re-enabled: any file starting with
 // 'comandos+18-' is always disabled, even if it were listed below.
 const LIGHT_ENABLED_FILES = new Set([
 'buscador-google.js',
-'descargas-yta.js',
-'descargas-ytv.js',
-'descargas-facebook.js',
-'descargas-tiktok.js',
-'descargas-ig.js',
+'osly-download.js',
 'menu-audios.js',
 'audio-efectos.js',
 'osly-viewonce.js',
