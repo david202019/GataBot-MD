@@ -373,6 +373,24 @@ global.authFileJB = 'GataJadiBot'
 global.rutaBot = join(__dirname, global.authFile)
 global.rutaJadiBot = join(__dirname, global.authFileJB)
 const respaldoDir = join(__dirname, 'BackupSession')
+
+// Osly — correctif Déc 2026 (boucle 401 : 3 codes de liaison en 1 minute).
+// - sessionInvalidated : vrai après un 401, tant qu'une nouvelle connexion
+//   n'a pas réussi. Tant qu'il est vrai, restoreCreds() ne doit JAMAIS
+//   restaurer les sauvegardes : elles contiennent les anciens identifiants
+//   invalides, et les restaurer refait 401 + un nouveau code.
+// - lastPairingCodeAt : date du dernier code de liaison affiché. Un code
+//   ne doit pas être régénéré plus d'une fois toutes les 90 secondes :
+//   l'utilisateur n'a pas le temps d'entrer un code qui change chaque minute.
+let sessionInvalidated = false
+// Osly — correctif Déc 2026 (boucle 401) : vrai seulement après une
+// connexion réussie dans CETTE exécution. Après un redémarrage du
+// processus, sessionInvalidated repart à false : sans ce drapeau,
+// restoreCreds() pourrait ressusciter les anciens identifiants invalides
+// avant même qu'un code de liaison soit affiché.
+let hadValidSession = false
+let lastPairingCodeAt = 0
+const PAIRING_CODE_MIN_INTERVAL_MS = 90 * 1000
 const credsFile = join(global.rutaBot, global.creds)
 const backupFile = join(respaldoDir, global.creds)
 
@@ -531,6 +549,10 @@ if (opts['autocleartmp'] && (global.support || {}).find) {
 if (opts['server']) (await import('./server.js')).default(global.conn, PORT)
 
 const backupCreds = async () => {
+if (sessionInvalidated) {
+console.log('[⚠] Sauvegarde ignorée : la session a été invalidée (401), rien de valide à sauvegarder.')
+return
+}
 if (!fs.existsSync(credsFile)) {
 console.log('[⚠] Fichier creds.json introuvable, sauvegarde impossible.')
 return
@@ -551,6 +573,22 @@ console.log(`[🗑️] Ancienne sauvegarde supprimée : ${oldest}`)
 }
 
 const restoreCreds = async () => {
+// Osly — correctif Déc 2026 (boucle 401) : après un 401, les sauvegardes
+// contiennent les ANCIENS identifiants invalides. Les restaurer ressuscite
+// la session invalide : le prochain connect refait 401 et un nouveau code
+// de liaison est demandé. On ne restaure JAMAIS après une session invalidée.
+if (sessionInvalidated) {
+console.log('[⚠] Restauration ignorée : la session a été invalidée (401), les sauvegardes contiennent les anciens identifiants invalides.')
+return
+}
+// Osly — correctif Déc 2026 (boucle 401) : on ne restaure que si le bot
+// a déjà été connecté dans cette exécution. Sinon les sauvegardes peuvent
+// contenir les identifiants invalidés par le 401 précédent (y compris
+// après un redémarrage, où sessionInvalidated repart à false).
+if (!hadValidSession) {
+console.log('[⚠] Restauration ignorée : aucune session valide dans cette exécution (le bot n\'était pas encore connecté), les sauvegardes peuvent contenir d\'anciens identifiants invalides.')
+return
+}
 const backups = fs
 .readdirSync(respaldoDir)
 .filter((file) => file.startsWith('creds-') && file.endsWith('.json'))
@@ -584,6 +622,22 @@ const MAX_PAIRING_CODE_ATTEMPTS = 5
 
 async function requestPairingCodeForBot() {
 if (pairingCodePrinted || pairingCodeInFlight) return
+// Osly — correctif Déc 2026 (boucle 401) : un code de liaison ne doit pas
+// être régénéré plus d'une fois toutes les 90 secondes. L'utilisateur a
+// besoin de temps pour l'entrer dans WhatsApp ; un nouveau code invalide
+// le précédent. Si on est dans la fenêtre de 90 s, on garde le code déjà
+// affiché et on reprogramme une demande pour après la fenêtre, au cas où
+// l'ancien code serait expiré (la demande est annulée si le bot est
+// connecté entre-temps : creds.json existe / session enregistrée).
+if (lastPairingCodeAt && Date.now() - lastPairingCodeAt < PAIRING_CODE_MIN_INTERVAL_MS) {
+const waitMs = PAIRING_CODE_MIN_INTERVAL_MS - (Date.now() - lastPairingCodeAt)
+console.log('[LINK] Un code de liaison a déjà été affiché il y a moins de 90 secondes : entrez ce code dans WhatsApp (Appareils liés > Lier avec le numéro de téléphone). Aucun nouveau code ne sera demandé avant 90 secondes.')
+setTimeout(() => {
+pairingCodePrinted = false
+requestPairingCodeForBot().catch((e) => console.log('[LINK] erreur inattendue : ' + (e?.message || e)))
+}, waitMs)
+return
+}
 if (fs.existsSync(`./${global.authFile}/creds.json`)) return
 if (!methodCode && opcion !== '2') return
 const sock = global.conn
@@ -601,6 +655,8 @@ const codeBot = await sock.requestPairingCode(addNumber)
 if (!codeBot) throw new Error('requestPairingCode a renvoyé un code vide')
 const formatted = codeBot.match(/.{1,4}/g)?.join('-') || codeBot
 pairingCodePrinted = true
+lastPairingCodeAt = Date.now()
+console.log('[LINK] Vous avez 90 secondes pour entrer ce code dans WhatsApp : Appareils liés > Lier un appareil > Lier avec le numéro de téléphone. Ne demandez pas un nouveau code, celui-ci reste valable.')
 process.stdout.write('\n[CODE DE LIAISON] ' + formatted + '\n')
 process.stdout.write('WhatsApp > Linked devices > Link with phone number > ' + formatted + '\n\n')
 } catch (e) {
@@ -627,6 +683,10 @@ let relink401InProgress = false
 async function handleSessionInvalid401(reason) {
 if (relink401InProgress) return
 relink401InProgress = true
+// Osly — correctif Déc 2026 (boucle 401) : à partir d'ici, la session est
+// invalide. restoreCreds() et backupCreds() restent bloqués tant qu'une
+// nouvelle connexion n'a pas réussi (voir connection === 'open').
+sessionInvalidated = true
 try {
 const credsPath = `./${global.authFile}/creds.json`
 if (!fs.existsSync(credsPath)) {
@@ -688,7 +748,12 @@ printingNoConn = false
 }
 
 const code = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.output?.payload?.statusCode
-if (code && code !== DisconnectReason.loggedOut && code !== DisconnectReason.badSession && conn?.ws.socket == null) {
+// Osly — correctif Déc 2026 (boucle 401) : ce rechargement générique ne doit
+// pas doubler les branches dédiées ci-dessous (500, 428, 408), ni tourner
+// pendant qu'une session est invalidée ou qu'un code de liaison attend
+// d'être entré : il recréerait un socket inutilement et ferait repartir
+// la boucle des codes.
+if (code && code !== DisconnectReason.loggedOut && code !== DisconnectReason.badSession && code !== 500 && code !== DisconnectReason.connectionClosed && code !== DisconnectReason.connectionLost && !sessionInvalidated && !pairingCodePrinted && conn?.ws.socket == null) {
 await global.reloadHandler(true).catch(console.error)
 global.timestamp.connect = new Date()
 }
@@ -704,6 +769,13 @@ requestPairingCodeForBot().catch((e) => console.log('[LINK] erreur inattendue : 
 
 if (connection == 'open') {
 console.log(chalk.bold.greenBright(mid.mConexion))
+// Osly — correctif Déc 2026 (boucle 401) : connexion réussie, la session
+// est de nouveau valide : les sauvegardes peuvent reprendre, et le
+// minuteur du code de liaison est réinitialisé.
+sessionInvalidated = false
+hadValidSession = true
+lastPairingCodeAt = 0
+pairingCodeAttempts = 0
 await joinChannels(conn)
 }
 
@@ -714,12 +786,27 @@ if (reason === DisconnectReason.badSession) {
 await handleSessionInvalid401(reason)
 } else if (reason === DisconnectReason.connectionClosed) {
 console.log(chalk.bold.magentaBright(lenguajeGB['smsConexioncerrar']()))
+if (pairingCodePrinted) {
+// Déconnexion 428 pendant l'attente du code de liaison : transitoire.
+// On se reconnecte avec la MÊME session et le MÊME code, sans restaurer
+// d'anciennes sauvegardes (elles contiennent les identifiants invalides)
+// et sans demander un nouveau code.
+console.log(chalk.bold.yellowBright('⏳ En attente du code de liaison : reconnexion avec le même code, aucun nouveau code ne sera demandé. Entrez le code déjà affiché dans WhatsApp.'))
+await global.reloadHandler(true).catch(console.error)
+} else {
 await restoreCreds()
 await global.reloadHandler(true).catch(console.error)
+}
 } else if (reason === DisconnectReason.connectionLost) {
 console.log(chalk.bold.blueBright(lenguajeGB['smsConexionperdida']()))
+if (pairingCodePrinted) {
+// Même règle que pour 428 : en attente d'un code, on garde le même code.
+console.log(chalk.bold.yellowBright('⏳ En attente du code de liaison : reconnexion avec le même code, aucun nouveau code ne sera demandé. Entrez le code déjà affiché dans WhatsApp.'))
+await global.reloadHandler(true).catch(console.error)
+} else {
 await restoreCreds()
 await global.reloadHandler(true).catch(console.error)
+}
 } else if (reason === DisconnectReason.connectionReplaced) {
 console.log(chalk.bold.yellowBright(lenguajeGB['smsConexionreem']()))
 } else if (reason === DisconnectReason.loggedOut) {
