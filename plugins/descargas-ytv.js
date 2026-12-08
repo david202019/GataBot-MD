@@ -78,7 +78,7 @@ await conn.reply(m.chat, `${lenguajeGB['smsMalError3']()}#report ${lenguajeGB['s
 }
 }
 
-handler.command = /^video|fgmp4|dlmp4|getvid|yt(v|mp4)?$/i
+handler.command = /^video|fgmp4|dlmp4|getvid|ytmp4|yt(v|mp4)?$/i
 handler.register = true
 export default handler
 

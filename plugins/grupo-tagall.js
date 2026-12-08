@@ -44,7 +44,7 @@ teks += `╰━━━━━[ *𓃠 ${vs}* ]━━━━━⬣`
 conn.sendMessage(m.chat, {text: teks, mentions: memberData.map((a) => a.id)}, {quoted: m})
 }
 }
-handler.command = /^(tagall|invocar|invocacion|todos|invocación|contador)$/i
+handler.command = /^(tagall|tag|invocar|invocacion|todos|invocación|contador)$/i
 handler.admin = true
 handler.group = true
 handler.botAdmin = true

@@ -370,7 +370,7 @@ const connectionOptions = {
 logger: pino({level: 'silent'}),
 printQRInTerminal: opcion == '1' ? true : methodCodeQR ? true : false,
 mobile: MethodMobile,
-browser: opcion == '1' ? ['GataBot-MD', 'Edge', '20.0.04'] : methodCodeQR ? ['GataBot-MD', 'Edge', '20.0.04'] : ['Ubuntu', 'Chrome', '20.0.04'],
+browser: opcion == '1' ? ['Lbodiza/bot', 'Edge', '20.0.04'] : methodCodeQR ? ['Lbodiza/bot', 'Edge', '20.0.04'] : ['Ubuntu', 'Chrome', '20.0.04'],
 auth: {
 creds: state.creds,
 keys: makeCacheableSignalKeyStore(state.keys, Pino({level: 'fatal'}).child({level: 'fatal'}))
@@ -663,6 +663,21 @@ command: 'serbot'
 // spam/broadcast, shell exec — stays in the repo but is never loaded, so
 // startup is faster, uses less RAM and shows fewer errors. Nothing here
 // touches startup, linking or basic messaging.
+// CUSTOM MENU (Dec 2026, owner Oussama): only the commands he listed stay.
+// LIGHT_ENABLED_FILES re-enables exactly the files those commands need —
+// the 5 downloaders, Google search, the audios menu and the voice effects.
+// Adult (+18) content is NEVER re-enabled: any file starting with
+// 'comandos+18-' is always disabled, even if it were listed below.
+const LIGHT_ENABLED_FILES = new Set([
+'buscador-google.js',
+'descargas-yta.js',
+'descargas-ytv.js',
+'descargas-facebook.js',
+'descargas-tiktok.js',
+'descargas-ig.js',
+'menu-audios.js',
+'audio-efectos.js'
+])
 const LIGHT_DISABLED_PREFIXES = [
 'descargas-',
 'descarga-',
@@ -697,7 +712,6 @@ const LIGHT_DISABLED_FILES = new Set([
 'afk-_afk.js',
 'anonymous_chat.js',
 'anonymous_chat_.js',
-'audio-efectos.js',
 'convertidor-toanime.js',
 'grupo-advertencia.js',
 'grupo-advertencia_eliminar.js',
@@ -746,7 +760,6 @@ const LIGHT_DISABLED_FILES = new Set([
 'lista-pareja.js',
 'lista-premium.js',
 'lista-usuarios_baneados.js',
-'menu-audios.js',
 'multi-menu.js',
 'propietario(a)-add_vip.js',
 'propietario(a)-autoadmin.js',
@@ -793,6 +806,8 @@ const LIGHT_DISABLED_FILES = new Set([
 'sticker-stickermarker.js'
 ])
 function isLightDisabled(filename) {
+if (filename.startsWith('comandos+18-')) return true
+if (LIGHT_ENABLED_FILES.has(filename)) return false
 if (LIGHT_DISABLED_FILES.has(filename)) return true
 return LIGHT_DISABLED_PREFIXES.some((p) => filename.startsWith(p))
 }
