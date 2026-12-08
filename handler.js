@@ -1348,10 +1348,16 @@ chat?.isBanned &&
 !isROwner
 )
 return
+// Osly (.tmjnin, Déc 2026) : un bannissement du bot expire après 24 h.
+if (user && user.tmjninUntil && Date.now() > user.tmjninUntil) {
+user.banned = false
+user.BannedReason = ''
+user.tmjninUntil = 0
+}
 if (m.text && user.banned && !isROwner) {
 if (user.antispam > 2) return
 m.reply(
-`🚫 *TU ES BANNI(E), TU NE PEUX PAS UTILISER LES COMMANDES*\n📑 *MOTIF : ${user.messageSpam === 0 ? 'NON PRÉCISÉ' : user.messageSpam}*\n⚠️ \`\`\`SI TU PENSES QUE C'EST UNE ERREUR, CONTACTE LE PROPRIÉTAIRE :\`\`\`👉 *${ig}*\n👉 ${asistencia}`
+`🚫 *TU ES BANNI(E), TU NE PEUX PAS UTILISER LES COMMANDES*\n📑 *MOTIF : ${user.messageSpam === 0 ? 'NON PRÉCISÉ' : user.messageSpam}*${user.tmjninUntil ? `\n⏰ *FIN DU BANNISSEMENT : ${new Date(user.tmjninUntil).toLocaleString('fr-FR', {timeZone: 'Africa/Casablanca'})}*` : ''}\n⚠️ \`\`\`SI TU PENSES QUE C'EST UNE ERREUR, CONTACTE LE PROPRIÉTAIRE :\`\`\`👉 *${ig}*\n👉 ${asistencia}`
 )
 user.antispam++
 return

@@ -33,7 +33,8 @@ ${p}osly — Instagram du propriétaire
 ${p}add <numéro> — ajouter une personne
 ${p}5rj @personne — expulser
 ${p}tl3 @personne — promouvoir admin
-${p}tag all — mentionner tout le monde`
+${p}tag all — mentionner tout le monde
+${p}tmjnin @personne — expulser + bannir du bot 24 h (stickers vocaux / spam)`
   await conn.sendMessage(m.chat, {text: menu}, {quoted: m})
 }
 handler.help = ['menu']

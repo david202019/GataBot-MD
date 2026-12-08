@@ -18,6 +18,10 @@ ${p}tl3 @personne — promouvoir une personne en admin
 ${p}tag all — mentionner tous les membres du groupe
 (ou ${p}tagall)
 
+${p}tmjnin @personne — expulser + bannir du bot pendant 24 h
+(stickers vocaux / spam qui dérangent les membres)
+(ou réponds à son message avec ${p}tmjnin)
+
 ⚠️ Ces commandes ne fonctionnent que dans un groupe, et seulement si tu es admin et si le bot est admin.`
   await conn.sendMessage(m.chat, {text}, {quoted: m})
 }
