@@ -22,12 +22,12 @@ const rl = createInterface(process.stdin, process.stdout)
 //const app = express()
 //const port = process.env.PORT || 8080;
 
-say('Gata\nBot\nMD', {
+say('Osly', {
 font: 'chrome',
 align: 'center',
 gradient: ['red', 'magenta']
 })
-say('Powered By GataDios', {
+say('Powered By Osly', {
 font: 'console',
 align: 'center',
 gradient: ['red', 'magenta']
@@ -37,9 +37,9 @@ var isRunning = false
 
 process.on('uncaughtException', (err) => {
 if (err.code === 'ENOSPC') {
-console.error('Se ha detectado ENOSPC (sin espacio o límite de watchers alcanzado), reiniciando....')
+console.error('Espace disque insuffisant (ENOSPC : limite de watchers atteinte), redémarrage…')
 } else {
-console.error('Error no capturado:', err)
+console.error('Erreur non capturée :', err)
 }
 process.exit(1)
 })
@@ -97,18 +97,18 @@ chalk.yellow(`╭${lineM}
 ┊${chalk.blueBright('┊')}${chalk.yellow(`💽 Free RAM: ${freeRamInGB.toFixed(2)} GB`)}
 ┊${chalk.blueBright('╰┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')}
 ┊${chalk.blueBright('╭┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')}
-┊${chalk.blueBright('┊')} ${chalk.blue.bold('🟢INFORMACIÓN :')}
+┊${chalk.blueBright('┊')} ${chalk.blue.bold('🟢 INFORMATIONS :')}
 ┊${chalk.blueBright('┊')} ${chalk.blueBright('┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')} 
-┊${chalk.blueBright('┊')}${chalk.cyan(`💚 Nombre: ${packageJsonObj.name}`)}
-┊${chalk.blueBright('┊')}${chalk.cyan(`𓃠 Versión: ${packageJsonObj.version}`)}
-┊${chalk.blueBright('┊')}${chalk.cyan(`💜 Descripción: ${packageJsonObj.description}`)}
-┊${chalk.blueBright('┊')}${chalk.cyan(`😺 Project Author: ${packageJsonObj.author.name} (@gata_dios)`)}
+┊${chalk.blueBright('┊')}${chalk.cyan(`💚 Nom : ${packageJsonObj.name}`)}
+┊${chalk.blueBright('┊')}${chalk.cyan(`𓃠 Version : ${packageJsonObj.version}`)}
+┊${chalk.blueBright('┊')}${chalk.cyan(`💜 Description : ${packageJsonObj.description}`)}
+┊${chalk.blueBright('┊')}${chalk.cyan(`😺 Auteur du projet : ${packageJsonObj.author.name} (@s7_osly)`)}
 ┊${chalk.blueBright('┊')}${chalk.blueBright('┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')} 
-┊${chalk.blueBright('┊')}${chalk.yellow('💜 Colaborador:')}
-┊${chalk.blueBright('┊')}${chalk.yellow('• elrebelde21 (Mario ofc)')}
+┊${chalk.blueBright('┊')}${chalk.yellow('💜 Créateur :')}
+┊${chalk.blueBright('┊')}${chalk.yellow('• Oussama (@s7_osly)')}
 ┊${chalk.blueBright('╰┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')} 
 ┊${chalk.blueBright('╭┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')}
-┊${chalk.blueBright('┊')}${chalk.cyan('⏰ Hora Actual :')}
+┊${chalk.blueBright('┊')}${chalk.cyan('⏰ Heure actuelle :')}
 ┊${chalk.blueBright('┊')}${chalk.cyan(`${currentTime}`)}
 ┊${chalk.blueBright('╰┅┅┅┅┅┅┅┅┅┅┅┅┅┅┅')} 
 ╰${lineM}`)

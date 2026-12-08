@@ -379,7 +379,13 @@ const backupFile = join(respaldoDir, global.creds)
 if (!fs.existsSync(global.rutaJadiBot)) fs.mkdirSync(global.rutaJadiBot)
 if (!fs.existsSync(respaldoDir)) fs.mkdirSync(respaldoDir)
 
-const {state, saveState, saveCreds} = await useMultiFileAuthState(global.authFile)
+// Osly — correctif Déc 2026 (boucle 401) : l'état d'authentification doit
+// pouvoir être régénéré après une session invalidée (401). `state` /
+// `saveCreds` sont donc mutables : handleSessionInvalid401() les remplace
+// par un état frais avant de recréer le socket.
+let authState = await useMultiFileAuthState(global.authFile)
+let state = authState.state
+let saveCreds = authState.saveCreds
 const msgRetryCounterMap = new Map()
 const msgRetryCounterCache = new NodeCache({stdTTL: 0, checkperiod: 0})
 const userDevicesCache = new NodeCache({stdTTL: 0, checkperiod: 0})
@@ -595,12 +601,69 @@ const codeBot = await sock.requestPairingCode(addNumber)
 if (!codeBot) throw new Error('requestPairingCode a renvoyé un code vide')
 const formatted = codeBot.match(/.{1,4}/g)?.join('-') || codeBot
 pairingCodePrinted = true
-process.stdout.write('\n[CÓDIGO DE VINCULACIÓN] ' + formatted + '\n')
+process.stdout.write('\n[CODE DE LIAISON] ' + formatted + '\n')
 process.stdout.write('WhatsApp > Linked devices > Link with phone number > ' + formatted + '\n\n')
 } catch (e) {
 console.log('[LINK] erreur lors de la demande du code, tentative ' + pairingCodeAttempts + ': ' + (e?.message || e) + ' statusCode=' + (e?.output?.statusCode || e?.output?.payload?.statusCode || 'n/a'))
 } finally {
 pairingCodeInFlight = false
+}
+}
+
+
+// Osly — correctif Déc 2026 (boucle 401) : quand WhatsApp invalide la
+// session (401 = déconnecté, ou mauvaise session), recharger le socket
+// avec les mêmes identifiants boucle indéfiniment (401 → reload → 401…)
+// et aucun code de liaison n'est jamais demandé, car
+// requestPairingCodeForBot() refuse de tourner tant que creds.json
+// existe. Au lieu de boucler : on sauvegarde l'ancienne session, on
+// repart d'un état d'authentification frais, et le nouveau socket
+// demande un nouveau code de liaison.
+// .lmi7waya / groupLeave ne peut pas invalider la session (quitter un
+// groupe n'est pas une déconnexion) : un 401 veut dire que WhatsApp a
+// déconnecté l'appareil lié (détection de client non officiel, session
+// expirée, ou autre instance connectée).
+let relink401InProgress = false
+async function handleSessionInvalid401(reason) {
+if (relink401InProgress) return
+relink401InProgress = true
+try {
+const credsPath = `./${global.authFile}/creds.json`
+if (!fs.existsSync(credsPath)) {
+// Session déjà effacée : rien à sauvegarder, on laisse le flux
+// normal demander un nouveau code de liaison (pas de reconnexion
+// en boucle).
+console.log(chalk.bold.yellowBright('\n⚠️ Session invalide (401) mais aucun fichier de session à sauvegarder : un nouveau code de liaison va être demandé.'))
+pairingCodePrinted = false
+pairingCodeAttempts = 0
+return
+}
+const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+const backupDir = `./${global.authFile}-invalide-${stamp}`
+try {
+fs.renameSync(`./${global.authFile}`, backupDir)
+console.log(chalk.bold.yellowBright(`\n⚠️ CONNEXION FERMÉE (401) : WhatsApp a invalidé la session. Ancienne session sauvegardée dans ${backupDir}.`))
+} catch (e) {
+console.log(chalk.bold.yellowBright('\n⚠️ CONNEXION FERMÉE (401) : WhatsApp a invalidé la session. Sauvegarde impossible, suppression de la session invalide : ' + (e?.message || e)))
+try {
+fs.rmSync(`./${global.authFile}`, {recursive: true, force: true})
+} catch {}
+}
+// Nouvel état d'authentification frais (nouveau dossier GataBotSession vide).
+authState = await useMultiFileAuthState(global.authFile)
+state = authState.state
+saveCreds = authState.saveCreds
+connectionOptions.auth = {
+creds: state.creds,
+keys: makeCacheableSignalKeyStore(state.keys, Pino({level: 'fatal'}).child({level: 'fatal'}))
+}
+pairingCodePrinted = false
+pairingCodeAttempts = 0
+pairingCodeInFlight = false
+console.log(chalk.bold.greenBright('✅ Un nouveau code de liaison va s\'afficher ci-dessous : entrez-le dans WhatsApp > Appareils liés > Lier un appareil > Lier avec le numéro de téléphone.'))
+await global.reloadHandler(true).catch(console.error)
+} finally {
+relink401InProgress = false
 }
 }
 
@@ -625,7 +688,7 @@ printingNoConn = false
 }
 
 const code = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.output?.payload?.statusCode
-if (code && code !== DisconnectReason.loggedOut && conn?.ws.socket == null) {
+if (code && code !== DisconnectReason.loggedOut && code !== DisconnectReason.badSession && conn?.ws.socket == null) {
 await global.reloadHandler(true).catch(console.error)
 global.timestamp.connect = new Date()
 }
@@ -647,7 +710,8 @@ await joinChannels(conn)
 let reason = new Boom(lastDisconnect?.error)?.output?.statusCode
 if (connection === 'close') {
 if (reason === DisconnectReason.badSession) {
-console.log(chalk.bold.cyanBright(lenguajeGB['smsConexionOFF']()))
+// Session inutilisable : même traitement que 401 (sauvegarde + nouveau code).
+await handleSessionInvalid401(reason)
 } else if (reason === DisconnectReason.connectionClosed) {
 console.log(chalk.bold.magentaBright(lenguajeGB['smsConexioncerrar']()))
 await restoreCreds()
@@ -659,8 +723,10 @@ await global.reloadHandler(true).catch(console.error)
 } else if (reason === DisconnectReason.connectionReplaced) {
 console.log(chalk.bold.yellowBright(lenguajeGB['smsConexionreem']()))
 } else if (reason === DisconnectReason.loggedOut) {
-console.log(chalk.bold.redBright(lenguajeGB['smsConexionOFF']()))
-await global.reloadHandler(true).catch(console.error)
+// 401 = session invalidée par WhatsApp : NE PAS recharger le socket
+// avec les mêmes identifiants (boucle infinie), on sauvegarde
+// l'ancienne session et on demande un nouveau code de liaison.
+await handleSessionInvalid401(reason)
 } else if (reason === DisconnectReason.restartRequired) {
 console.log(chalk.bold.cyanBright(lenguajeGB['smsConexionreinicio']()))
 await global.reloadHandler(true).catch(console.error)
