@@ -1348,14 +1348,30 @@ chat?.isBanned &&
 !isROwner
 )
 return
-// Osly (.tmjnin, Déc 2026) : un bannissement du bot expire après 24 h.
+// Osly (.tmjnin, Déc 2026) : un bannissement du bot expire après 365 ans.
 if (user && user.tmjninUntil && Date.now() > user.tmjninUntil) {
 user.banned = false
 user.BannedReason = ''
 user.tmjninUntil = 0
 }
 if (m.text && user.banned && !isROwner) {
+// Osly (.tmjnin, 365 ans) : la personne bannie qui demande pardon
+// (« طلب السماحة », « سمح ليا », « سمح لي », « شفق عليا » / « شفق علي »)
+// est moquée puis expulsée du groupe une nouvelle fois.
+const _tmjninPlead = typeof m.text === 'string' && (m.text.includes('طلب السماحة') || m.text.includes('سمح ليا') || m.text.includes('سمح لي') || m.text.includes('شفق عليا') || m.text.includes('شفق علي'))
+if (_tmjninPlead && user.tmjninUntil) {
+try { await m.reply('وااااهاهاهاها مدلول مع كرك', m.chat, {mentions: [m.sender]}) } catch {}
+if (m.isGroup) { try { await this.groupParticipantsUpdate(m.chat, [m.sender], 'remove') } catch {} }
+user.antispam++
+return
+}
 if (user.antispam > 2) return
+// Osly (.tmjnin, 365 ans) : le message montré à la personne bannie est en arabe.
+if (user.tmjninUntil) {
+m.reply('تم حظرك من استعمال الكوسان لمدة 365 سنة')
+user.antispam++
+return
+}
 m.reply(
 `🚫 *TU ES BANNI(E), TU NE PEUX PAS UTILISER LES COMMANDES*\n📑 *MOTIF : ${user.messageSpam === 0 ? 'NON PRÉCISÉ' : user.messageSpam}*${user.tmjninUntil ? `\n⏰ *FIN DU BANNISSEMENT : ${new Date(user.tmjninUntil).toLocaleString('fr-FR', {timeZone: 'Africa/Casablanca'})}*` : ''}\n⚠️ \`\`\`SI TU PENSES QUE C'EST UNE ERREUR, CONTACTE LE PROPRIÉTAIRE :\`\`\`👉 *${ig}*\n👉 ${asistencia}`
 )

@@ -18,7 +18,7 @@ ${p}tl3 @personne — promouvoir une personne en admin
 ${p}tag all — mentionner tous les membres du groupe
 (ou ${p}tagall)
 
-${p}tmjnin @personne — expulser + bannir du bot pendant 24 h
+${p}tmjnin @personne — expulser + bannir du bot pendant 365 ans
 (stickers vocaux / spam qui dérangent les membres)
 (ou réponds à son message avec ${p}tmjnin)
 
