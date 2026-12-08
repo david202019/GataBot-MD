@@ -14,6 +14,7 @@ ${p}tts <texte> — convertir un texte en voix
 ${p}tourl — convertir une image en lien
 ${p}viewonce — revoir une photo / vidéo à vue unique (réponds au média)
 ${p}google <texte> — recherche Google
+${p}play <lien> — télécharger une vidéo (YouTube, Instagram, Facebook, TikTok)
 
 Tape ${p}menu pour revenir au menu principal.`
   await conn.sendMessage(m.chat, {text}, {quoted: m})

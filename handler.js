@@ -1407,10 +1407,11 @@ if (plugin.private && m.isGroup) {
 fail('private', m, this)
 continue
 }
-if (plugin.register == true && _user.registered == false) {
-fail('unreg', m, this)
-continue
-}
+// Lbodiza/bot — inscription supprimée (déc. 2026) : aucune commande
+// ne demande plus d'inscription. L'ancien bloc « plugin.register »
+// (fail('unreg')) a été retiré ici, donc .insta, .ytmp4, .ytmp3,
+// .facebk, .tiktok, .google et toutes les autres commandes
+// fonctionnent directement, sans #verify ni .register.
 
 m.isCommand = true
 let xp = 'exp' in plugin ? parseInt(plugin.exp) : 10
@@ -1980,7 +1981,6 @@ group: lenguajeGB['smsGroup'](),
 private: lenguajeGB['smsPrivate'](),
 admin: lenguajeGB['smsAdmin'](),
 botAdmin: lenguajeGB['smsBotAdmin'](),
-unreg: lenguajeGB['smsUnreg'](),
 restrict: lenguajeGB['smsRestrict']()
 }[type]
 

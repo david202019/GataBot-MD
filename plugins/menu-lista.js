@@ -24,6 +24,7 @@ ${p}ytmp3 — télécharger l'audio YouTube
 ${p}facebk — télécharger depuis Facebook
 ${p}tiktok — télécharger depuis TikTok
 ${p}insta — télécharger depuis Instagram
+${p}play <lien> — télécharger une vidéo (YouTube, Instagram, Facebook, TikTok)
 ${p}admine — commandes du propriétaire (Oussama seulement)
 ${p}osly — Instagram du propriétaire
 
