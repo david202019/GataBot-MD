@@ -1,10 +1,10 @@
-// Lbodiza/bot — menu complet (.menucompleto / .allmenu)
+// Osly — menu complet (.menucompleto / .allmenu)
 // Même contenu que .menu : seules les commandes du propriétaire.
 // Remplace l'ancien menu-menu.js (déc. 2026) qui listait les menus des
 // plugins désactivés (téléchargements, jeux, RPG, +18, maker...).
 let handler = async (m, {conn, usedPrefix}) => {
   const p = usedPrefix || '.'
-  const menu = `🐈 *Lbodiza/bot — MENU* 🐈
+  const menu = `🐈 *Osly — MENU* 🐈
 Propriétaire : Oussama
 Instagram : @s7_osly
 

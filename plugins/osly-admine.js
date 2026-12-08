@@ -1,4 +1,4 @@
-// Lbodiza/bot — commandes du propriétaire (.admine)
+// Osly — commandes du propriétaire (.admine)
 // Propriétaire seulement (handler.rowner). Les actions elles-mêmes sont
 // dans les plugins propietario(a)-* déjà chargés.
 let handler = async (m, {conn, usedPrefix, isROwner}) => {

@@ -1,4 +1,4 @@
-// Lbodiza/bot — gestion du groupe (.group)
+// Osly — gestion du groupe (.group)
 // Liste les sous-commandes de groupe du propriétaire. Les actions elles-mêmes
 // sont dans les plugins grupo-add / grupo-kick / grupo-promote / grupo-tagall
 // (avec les alias .5rj pour expulser et .tl3 pour promouvoir).

@@ -1,4 +1,4 @@
-// Lbodiza/bot — ajouter (.add) — Déc 2026 : tout en français + @lid.
+// Osly — ajouter (.add) — Déc 2026 : tout en français + @lid.
 // Accepte un numéro AVEC + et espaces/tirets (+212..., 212 6..., 212-6...),
 // une mention ou un message cité. Le + était rejeté avant (l'ancien
 // code levait une erreur dès que le texte contenait '+').

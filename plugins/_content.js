@@ -17,7 +17,7 @@ global.fkontak = {
 key: {participants: '0@s.whatsapp.net', remoteJid: 'status@broadcast', fromMe: false, id: 'Halo'},
 message: {
 contactMessage: {
-vcard: `BEGIN:VCARD\nVERSION:3.0\nN:Sy;Bot;;;\nFN:y\nitem1.TEL;waid=${m.sender.split('@')[0]}:${m.sender.split('@')[0]}\nitem1.X-ABLabel:Ponsel\nEND:VCARD`
+vcard: `BEGIN:VCARD\nVERSION:3.0\nN:Sy;Bot;;;\nFN:Osly\nitem1.TEL;waid=${m.sender.split('@')[0]}:${m.sender.split('@')[0]}\nitem1.X-ABLabel:Ponsel\nEND:VCARD`
 }
 },
 participant: '0@s.whatsapp.net'
@@ -27,7 +27,6 @@ contextInfo: {
 mentionedJid: await this.parseMention(text),
 forwardingScore: 1,
 isForwarded: true,
-forwardedNewsletterMessageInfo: {newsletterJid: channelRD.id, serverMessageId: 100, newsletterName: channelRD.name},
 externalAdReply: {
 title: wm,
 body: vs,
@@ -47,7 +46,6 @@ contextInfo: {
 mentionedJid: await this.parseMention(text),
 forwardingScore: 1,
 isForwarded: true,
-forwardedNewsletterMessageInfo: {newsletterJid: channelRD.id, serverMessageId: '', newsletterName: channelRD.name}
 }
 }
 
@@ -56,7 +54,6 @@ contextInfo: {
 mentionedJid: await this.parseMention(text),
 forwardingScore: 1,
 isForwarded: true,
-forwardedNewsletterMessageInfo: {newsletterJid: channelRD.id, serverMessageId: '', newsletterName: channelRD.name},
 externalAdReply: {title: wm, body: vs, mediaType: 1, renderLargerThumbnail: true, previewType: 'PHOTO', thumbnailUrl: pp, sourceUrl: accountsgb}
 }
 }
@@ -68,7 +65,7 @@ orderMessage: {
 itemCount: -999999,
 status: 1,
 surface: 1,
-message: 'Super Bot WhatsApp',
+message: 'Osly',
 orderTitle: 'Bang',
 thumbnail: gataMenu,
 sellerJid: '0@s.whatsapp.net'
@@ -100,7 +97,7 @@ jpegThumbnail: fs.readFileSync('./media/menus/Menu3.jpg')
 
 let enlace = {
 contextInfo: {
-externalAdReply: {title: wm + ' 🐈', body: 'support group', sourceUrl: redesMenu, thumbnail: await (await fetch(gataMenu)).buffer()}
+externalAdReply: {title: wm + ' 🐈', body: 'Groupe de support Osly', sourceUrl: redesMenu, thumbnail: await (await fetch(gataMenu)).buffer()}
 }
 }
 let enlace2 = {
@@ -111,18 +108,18 @@ mediaUrl: yt,
 mediaType: 'VIDEO',
 description: '',
 title: wm,
-body: '😻 𝗦𝘂𝗽𝗲𝗿 𝗚𝗮𝘁𝗮𝗕𝗼𝘁-𝗠𝗗 - 𝗪𝗵𝗮𝘁𝘀𝗔𝗽𝗽 ',
+body: '😻 Osly - WhatsApp ',
 thumbnailUrl: gataMenu,
 sourceUrl: accountsgb
 }
 }
 }
 let dos = [enlace, enlace2]
-global.wait = '⌛ *`Cargando...`*\n*✪✦✦⊹⊹⊹⊹⊹⊹⊹⊹✪* `20%`'
-global.waitt = '⏳ *`Cargando....`*\n*✪✦✦✦✦⊹⊹⊹⊹⊹⊹✪* `40%`'
-global.waittt = '⌛ *`Cargando...`*\n*✪✦✦✦✦✦✦⊹⊹⊹⊹✪* `60%`'
-global.waitttt = '⏳ *`Cargando....`*\n*✪✦✦✦✦✦✦✦✦⊹⊹✪* `80%`'
-global.waittttt = '⌛ *`Procesando...`*\n*✪✦✦✦✦✦✦✦✦✦✦✪* `100%`'
+global.wait = '⌛ *`Chargement...`*\n*✪✦✦⊹⊹⊹⊹⊹⊹⊹⊹✪* `20%`'
+global.waitt = '⏳ *`Chargement....`*\n*✪✦✦✦✦⊹⊹⊹⊹⊹⊹✪* `40%`'
+global.waittt = '⌛ *`Chargement...`*\n*✪✦✦✦✦✦✦⊹⊹⊹⊹✪* `60%`'
+global.waitttt = '⏳ *`Chargement....`*\n*✪✦✦✦✦✦✦✦✦⊹⊹✪* `80%`'
+global.waittttt = '⌛ *`Traitement...`*\n*✪✦✦✦✦✦✦✦✦✦✦✪* `100%`'
 global.destraba = `⏰DESTRABA⏰*
 li.DESTRAVip.to
 2024 🦍💨
@@ -131,7 +128,7 @@ li.DESTRAVip.to
 }
 //export default handler
 
-global.bot = 'wa.me/525577917106'
+global.bot = 'wa.me/212632739490'
 global.canales = [canal1, canal2, canal3, canal4][Math.floor(Math.random() * 4)]
 global.welgata = [tk, ig, md, yt, paypal, fb, ths, asistencia][Math.floor(Math.random() * 8)]
 global.redesMenu = [all, canal1, canal2, canal3, canal4, md, ig, paypal, yt, asistencia, fb, tk][Math.floor(Math.random() * 12)]
@@ -144,7 +141,7 @@ global.canalIdGB = [
 '120363203805910750@newsletter',
 '120363302472386010@newsletter'
 ]
-global.canalNombreGB = ['INFINITY-WA 💫', 'GB - UPDATE 🐈', 'Tips sobre GataBot 🤩', 'NEW PROJECT: YartexBot-MD ✨']
+global.canalNombreGB = ['Osly 💫', 'Osly — Mise à jour 🐈', 'Astuces Osly 🤩', 'Osly — Nouveau ✨']
 global.channelRD = await getRandomChannel()
 
 // Imágenes

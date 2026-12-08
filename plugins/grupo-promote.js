@@ -1,4 +1,4 @@
-// Lbodiza/bot — promouvoir (.tl3 / .promote) — Déc 2026 : réécriture.
+// Osly — promouvoir (.tl3 / .promote) — Déc 2026 : réécriture.
 // L'ancien code plantait : `+` unaire devant une chaîne (NaN),
 // `number.length` sur undefined, et il répondait « promu » même en cas
 // d'échec. Accepte mention, message cité ou numéro tapé (+ accepté).

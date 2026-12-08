@@ -1,4 +1,4 @@
-// Lbodiza/bot — mentionner tout le monde / compteur (.tag / .contador)
+// Osly — mentionner tout le monde / compteur (.tag / .contador)
 // Déc 2026 : tout en français + @lid. Baileys 7 renvoie les participants
 // avec id=@lid et phoneNumber=numéro : on utilise phoneNumber || id || lid
 // (l'ancien code faisait mem.id.split('@') et plantait si id manquait).

@@ -1,4 +1,4 @@
-// Lbodiza/bot — menu principal (.menu)
+// Osly — menu principal (.menu)
 // Remplace l'ancien menu-lista.js (déc. 2026) : l'ancien utilisait
 // getDevice() de Baileys (cassé avec Baileys 7) et un message interactif
 // natif qui plantait, d'où l'erreur « ALGO SALIÓ MAL » sur .menu.
@@ -6,7 +6,7 @@
 // conn.sendMessage, et ne liste QUE les commandes du propriétaire.
 let handler = async (m, {conn, usedPrefix}) => {
   const p = usedPrefix || '.'
-  const menu = `🐈 *Lbodiza/bot — MENU* 🐈
+  const menu = `🐈 *Osly — MENU* 🐈
 Propriétaire : Oussama
 Instagram : @s7_osly
 

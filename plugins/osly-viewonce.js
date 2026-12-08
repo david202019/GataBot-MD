@@ -1,4 +1,4 @@
-// Lbodiza/bot — voir une photo / vidéo à vue unique (.viewonce)
+// Osly — voir une photo / vidéo à vue unique (.viewonce)
 // Réponds à un message à vue unique avec .viewonce : le bot télécharge
 // le média et le renvoie comme une photo / vidéo normale, visible à
 // nouveau. Fonctionne aussi pour une photo / vidéo normale citée.

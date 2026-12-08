@@ -1,4 +1,4 @@
-// Lbodiza/bot — comptes du propriétaire (.osly)
+// Osly — comptes du propriétaire (.osly)
 // SEULEMENT Instagram @s7_osly. Aucun autre compte (GitHub, YouTube,
 // Facebook...) : l'ancien plugin info-cuentas-oficiales.js est désactivé.
 let handler = async (m, {conn}) => {

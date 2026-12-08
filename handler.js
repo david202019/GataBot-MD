@@ -1117,7 +1117,7 @@ prefix = new RegExp('^' + settings.prefix.replace(/[|\\{}()[\]^$+*.\-\^]/g, '\\$
 prefix = new RegExp('') // Permite comandos sin prefijo
 }
 const detectwhat = m.sender.includes('@lid') ? '@lid' : '@s.whatsapp.net'
-// Lbodiza/bot — owner numbers as digits only (Dec 2026). WhatsApp groups
+// Osly — owner numbers as digits only (Dec 2026). WhatsApp groups
 // now use @lid JIDs, so m.sender often never matches the phone number.
 const ownerNums = [...global.owner].map((v) => String(v).replace(/[^0-9]/g, '')).filter(Boolean)
 let isROwner = [...global.owner.map((number) => number)].map((v) => v.replace(/[^0-9]/g, '') + detectwhat).includes(m.sender)
@@ -1190,7 +1190,7 @@ const senderCandidates = [decode(m.sender), jidNormalizedUser(decode(m.sender)),
 
 const participantsMap = {}
 for (const p of participants) {
-// Lbodiza/bot — index every JID form of a participant (Dec 2026). In LID
+// Osly — index every JID form of a participant (Dec 2026). In LID
 // groups a participant may carry the phone JID as `jid` and the LID as
 // `id`/`lid`; indexing only one of them made the sender unfindable, so
 // isAdmin/isOwner were always false for the owner.
@@ -1217,7 +1217,7 @@ const isRAdmin = user?.admin === 'superadmin'
 const isAdmin = isRAdmin || user?.admin === 'admin' || user?.admin === true
 const isBotAdmin = bot?.admin === 'admin' || bot?.admin === 'superadmin' || bot?.admin === true
 
-// Lbodiza/bot — owner bypass, second check (Dec 2026). The first check
+// Osly — owner bypass, second check (Dec 2026). The first check
 // above only sees m.sender; here the resolved participant entry is
 // available, so compare the owner's number against every JID form of
 // the sender (phone JID, LID, bot/self JID). Without this, in LID groups
@@ -1351,7 +1351,7 @@ return
 if (m.text && user.banned && !isROwner) {
 if (user.antispam > 2) return
 m.reply(
-`🚫 *ESTÁ BANEADO(A), NO PUEDE USAR LOS COMANDOS*\n📑 *MOTIVO: ${user.messageSpam === 0 ? 'NO ESPECIFICADO' : user.messageSpam}*\n⚠️ \`\`\`SI ESTE BOT ES CUENTA OFICIAL Y TIENE EVIDENCIA QUE RESPALDE QUE ESTE MENSAJE ES UN ERROR, PUEDE EXPONER SU CASO EN:\`\`\`👉 *${ig}*\n👉 ${asistencia}`
+`🚫 *TU ES BANNI(E), TU NE PEUX PAS UTILISER LES COMMANDES*\n📑 *MOTIF : ${user.messageSpam === 0 ? 'NON PRÉCISÉ' : user.messageSpam}*\n⚠️ \`\`\`SI TU PENSES QUE C'EST UNE ERREUR, CONTACTE LE PROPRIÉTAIRE :\`\`\`👉 *${ig}*\n👉 ${asistencia}`
 )
 user.antispam++
 return
@@ -1397,7 +1397,7 @@ continue
 fail('botAdmin', m, this)
 continue
 } else if (plugin.admin && !isAdmin && !isOwner && !isROwner) {
-// Lbodiza/bot — the owner always passes group-admin commands (Dec 2026).
+// Osly — the owner always passes group-admin commands (Dec 2026).
 // Without the !isOwner/!isROwner exemption the owner was blocked by
 // every admin command in LID groups.
 fail('admin', m, this)
@@ -1407,7 +1407,7 @@ if (plugin.private && m.isGroup) {
 fail('private', m, this)
 continue
 }
-// Lbodiza/bot — inscription supprimée (déc. 2026) : aucune commande
+// Osly — inscription supprimée (déc. 2026) : aucune commande
 // ne demande plus d'inscription. L'ancien bloc « plugin.register »
 // (fail('unreg')) a été retiré ici, donc .insta, .ytmp4, .ytmp3,
 // .facebk, .tiktok, .google et toutes les autres commandes
@@ -1520,7 +1520,7 @@ m.money = m.money || plugin.money || false
 m.error = e
 console.error(e)
 if (e) {
-let text = format(e) || 'Error desconocido'
+let text = format(e) || 'Erreur inconnue'
 for (let api in global.APIs) {
 let key = global.APIs[api].key
 if (key) text = text.replace(new RegExp(key, 'g'), 'Admin')
@@ -1546,7 +1546,7 @@ console.error(e)
 }
 if (m.limit) m.reply(+m.limit + lenguajeGB.smsCont8())
 }
-if (m.money) m.reply(+m.money + ' 𝙂𝘼𝙏𝘼𝘾𝙊𝙄𝙉𝙎 🐱 𝙐𝙎𝘼𝘿𝙊(𝙎)')
+if (m.money) m.reply(+m.money + ' 𝙊𝙎𝙇𝙔𝘾𝙊𝙄𝙉𝙎 🪙 𝙐𝙏𝙄𝙇𝙄𝙎É(𝙎)')
 break
 }
 } catch (e) {
@@ -1877,10 +1877,10 @@ externalAdReply: {
 showAdAttribution: true,
 renderLargerThumbnail: true,
 thumbnail: apii.data,
-title: [wm, '😻 𝗦𝘂𝗽𝗲𝗿 ' + gt + ' 😻', '🌟 Lbodiza/bot'].getRandom(),
+title: [wm, '😻 𝗦𝘂𝗽𝗲𝗿 ' + gt + ' 😻', '🌟 Osly'].getRandom(),
 containsAutoReply: true,
 mediaType: 1,
-sourceUrl: 'https://github.com/GataNina-Li/GataBot-MD'
+sourceUrl: 'https://github.com/david202019/GataBot-MD'
 }
 }
 },
@@ -1995,7 +1995,7 @@ text: msg,
 contextInfo: {
 externalAdReply: {
 title: lenguajeGB.smsAvisoAG().slice(0, -2),
-body: [wm, '😻 𝗦𝘂𝗽𝗲𝗿 ' + gt + ' 😻', '🌟 Lbodiza/bot'].getRandom(),
+body: [wm, '😻 𝗦𝘂𝗽𝗲𝗿 ' + gt + ' 😻', '🌟 Osly'].getRandom(),
 thumbnail: gataImg,
 sourceUrl: accountsgb
 }

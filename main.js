@@ -86,7 +86,7 @@ global.atob = (b64) => Buffer.from(b64, 'base64').toString('binary')
 
 protoType()
 serialize()
-// Lbodiza/bot — correctifs Déc 2026 : @lid, crash handler, .viewonce.
+// Osly — correctifs Déc 2026 : @lid, crash handler, .viewonce.
 // (1) groupMetadata : Baileys 7 renvoie les participants avec id=@lid et
 // phoneNumber=numéro. handler.js ne trouve le participant (expéditeur /
 // bot) que par JID téléphone ou LID : on met le numéro en id canonique
@@ -471,7 +471,7 @@ const connectionOptions = {
 logger: pino({level: 'silent'}),
 printQRInTerminal: opcion == '1' ? true : methodCodeQR ? true : false,
 mobile: MethodMobile,
-browser: opcion == '1' ? ['Lbodiza/bot', 'Edge', '20.0.04'] : methodCodeQR ? ['Lbodiza/bot', 'Edge', '20.0.04'] : ['Ubuntu', 'Chrome', '20.0.04'],
+browser: opcion == '1' ? ['Osly', 'Edge', '20.0.04'] : methodCodeQR ? ['Osly', 'Edge', '20.0.04'] : ['Ubuntu', 'Chrome', '20.0.04'],
 auth: {
 creds: state.creds,
 keys: makeCacheableSignalKeyStore(state.keys, Pino({level: 'fatal'}).child({level: 'fatal'}))
@@ -499,7 +499,7 @@ maxIdleTimeMs: 60000
 
 global.conn = makeWASocket(connectionOptions)
 
-// Lbodiza/bot — correctifs Déc 2026 (@lid, .viewonce) sur le socket initial.
+// Osly — correctifs Déc 2026 (@lid, .viewonce) sur le socket initial.
 wrapSocketHelpers(global.conn)
 
 // Pairing-code linking is handled by requestPairingCodeForBot() below,
@@ -728,7 +728,7 @@ conn.sIcon = lenguajeGB['smsSicon']()
 conn.sRevoke = lenguajeGB['smsSrevoke']()
 
 
-// Lbodiza/bot — correctifs Déc 2026 (handler.js : @lid, messages incomplets).
+// Osly — correctifs Déc 2026 (handler.js : @lid, messages incomplets).
 // handler() plante sur les messages sans expéditeur / sans chat
 // (.includes / .endsWith / .match sur undefined) et sur les participants
 // objets (@lid). On assainit les messages AVANT handler.js et on attrape

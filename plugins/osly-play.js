@@ -1,4 +1,4 @@
-// Lbodiza/bot — .play : téléchargeur universel (déc. 2026)
+// Osly — .play : téléchargeur universel (déc. 2026)
 // .play <lien> : colle n'importe quel lien vidéo après la commande,
 // le bot détecte la plateforme et envoie la vidéo.
 //   YouTube (youtube.com, youtu.be, shorts) -> vidéo (.ytmp4)
@@ -14,7 +14,7 @@ let handler = async (m, {conn, args, text, usedPrefix, command}) => {
   const p = usedPrefix || '.'
   const raw = ((args && args.length ? args.join(' ') : '') || text || '').trim()
   if (!raw) {
-    return conn.sendMessage(m.chat, {text: `🎵 *Lbodiza/bot — .play*\n\nColle un lien vidéo après la commande :\n${p}play <lien>\n\nPlateformes supportées : YouTube, Instagram, Facebook, TikTok.\nExemples :\n${p}play https://youtu.be/xxxxxxxxxxx\n${p}play https://www.instagram.com/reel/xxxxxxxxxxx/\n${p}play https://vm.tiktok.com/xxxxxxxx/\n\nTu peux aussi écrire juste un titre, je cherche la vidéo sur YouTube :\n${p}play <titre de la vidéo>`}, {quoted: m})
+    return conn.sendMessage(m.chat, {text: `🎵 *Osly — .play*\n\nColle un lien vidéo après la commande :\n${p}play <lien>\n\nPlateformes supportées : YouTube, Instagram, Facebook, TikTok.\nExemples :\n${p}play https://youtu.be/xxxxxxxxxxx\n${p}play https://www.instagram.com/reel/xxxxxxxxxxx/\n${p}play https://vm.tiktok.com/xxxxxxxx/\n\nTu peux aussi écrire juste un titre, je cherche la vidéo sur YouTube :\n${p}play <titre de la vidéo>`}, {quoted: m})
   }
   const urlMatch = raw.match(/https?:\/\/[^\s]+/i)
   let url = urlMatch ? urlMatch[0].replace(/[).,]+$/, '') : raw

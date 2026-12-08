@@ -1,4 +1,4 @@
-// Lbodiza/bot — expulser (.5rj / .kick) — Déc 2026 : tout en français + @lid.
+// Osly — expulser (.5rj / .kick) — Déc 2026 : tout en français + @lid.
 // Gardes : mentionedJid / quoted peuvent être absents, le bot lui-même
 // et les propriétaires ne peuvent pas être expulsés.
 const digitsOf = (v) => String(typeof v === 'string' ? v : (v?.phoneNumber || v?.id || v?.lid || v?.jid || '')).split('@')[0].replace(/[^0-9]/g, '')

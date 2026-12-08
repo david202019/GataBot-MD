@@ -1,4 +1,4 @@
-// Lbodiza/bot — osly-download.js : téléchargeur refait (déc. 2026)
+// Osly — osly-download.js : téléchargeur refait (déc. 2026)
 // Remplace descargas-ytv.js / descargas-yta.js / descargas-ig.js /
 // descargas-facebook.js / descargas-tiktok.js, désactivés dans main.js
 // (LIGHT_ENABLED_FILES) : le handler exécute TOUS les plugins qui
@@ -22,7 +22,7 @@
 //   n'est pas modifié, donc les clés ne sont pas perdues).
 // - TikTok / Facebook : API tikwm + API libres, puis ancien plugin.
 //
-// Toutes les réponses sont en français, sans inscription, marque Lbodiza/bot.
+// Toutes les réponses sont en français, sans inscription, marque Osly.
 // Les liens sont nettoyés : ?si=, ?igsh, ?utm_*, ?avpt, ?fbclid, etc. sont
 // retirés ; youtu.be, /shorts/, /p/, /reel/ sont normalisés.
 import fetch from 'node-fetch'
@@ -114,7 +114,7 @@ function collectMediaUrls(json) {
 }
 
 async function downloadToFile(url, ext) {
-  const file = path.join(os.tmpdir(), 'lbodiza-dl-' + Date.now() + '-' + Math.floor(Math.random() * 1e6) + ext)
+  const file = path.join(os.tmpdir(), 'osly-dl-' + Date.now() + '-' + Math.floor(Math.random() * 1e6) + ext)
   const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(120000) })
   if (!res.ok || !res.body) throw new Error('HTTP ' + res.status)
   await pipeline(res.body, fs.createWriteStream(file))
@@ -125,7 +125,7 @@ function rmFile(f) { try { if (f) fs.unlinkSync(f) } catch {} }
 
 // ---------- envoi WhatsApp ----------
 async function sendVideo(conn, m, { url, file, title }) {
-  const caption = '🎬 ' + (title || 'Vidéo') + '\n\nLbodiza/bot'
+  const caption = '🎬 ' + (title || 'Vidéo') + '\n\nOsly'
   const fileName = (title || 'video').replace(/[\\/:*?"<>|]/g, '').slice(0, 150) + '.mp4'
   if (url) {
     const size = await headSize(url)
@@ -189,11 +189,11 @@ async function ytViaDistube(target, audioOnly) {
   const title = info?.videoDetails?.title || info?.title || 'Vidéo YouTube'
   const formats = (info?.formats || []).map(fmtInfo)
   if (audioOnly) {
-    const aud = formats.filter((f) => f.hasAudio && !f.hasVideo && f.url).sort((a, b) => (b.size || 0) - (a.size || 0))
+    const aud = formats.filter((f) => f.hasAudio && !f.hasVideo && f.url).sort((a, b) => ((b.isMp4 ? 1 : 0) - (a.isMp4 ? 1 : 0)) || ((b.size || 0) - (a.size || 0)))
     if (aud[0]) return { url: aud[0].url, title }
     const anyAud = formats.filter((f) => f.hasAudio && !f.hasVideo)
     if (anyAud[0]) {
-      const file = path.join(os.tmpdir(), 'lbodiza-aud-' + Date.now() + '.m4a')
+      const file = path.join(os.tmpdir(), 'osly-aud-' + Date.now() + '.m4a')
       const stream = yt.download(info, { format: anyAud[0].raw })
       await pipeline(stream, fs.createWriteStream(file))
       return { file, title }
@@ -210,17 +210,24 @@ async function ytViaDistube(target, audioOnly) {
   // Sinon : télécharger le meilleur format combiné, puis fusionner si besoin.
   const combined = formats.filter((f) => f.hasVideo && f.hasAudio).sort((a, b) => b.height - a.height)
   if (combined[0]) {
-    const file = path.join(os.tmpdir(), 'lbodiza-vid-' + Date.now() + '.mp4')
+    const file = path.join(os.tmpdir(), 'osly-vid-' + Date.now() + '.mp4')
     const stream = yt.download(info, { format: combined[0].raw })
     await pipeline(stream, fs.createWriteStream(file))
     return { file, title }
   }
-  const vidOnly = formats.filter((f) => f.hasVideo && !f.hasAudio).sort((a, b) => b.height - a.height)
-  const audOnly = formats.filter((f) => f.hasAudio && !f.hasVideo)
+  // Qualité plafonnée à 720p mp4 : YouTube ne sert plus de format progressif,
+  // donc vidéo et audio sont téléchargés séparément puis fusionnés. Sans
+  // plafond, le code prenait la 2160p (500 Mo) : trop longue à télécharger
+  // sur un téléphone, trop lourde pour WhatsApp, et la fusion échouait.
+  const vidMp4 = formats.filter((f) => f.hasVideo && !f.hasAudio && f.isMp4 && f.height <= 720).sort((a, b) => b.height - a.height)
+  const vid720 = formats.filter((f) => f.hasVideo && !f.hasAudio && f.height <= 720).sort((a, b) => b.height - a.height)
+  const vidSmall = formats.filter((f) => f.hasVideo && !f.hasAudio).sort((a, b) => a.height - b.height)
+  const vidOnly = vidMp4[0] ? [vidMp4[0]] : vid720[0] ? [vid720[0]] : vidSmall[0] ? [vidSmall[0]] : []
+  const audOnly = formats.filter((f) => f.hasAudio && !f.hasVideo).sort((a, b) => ((b.isMp4 ? 1 : 0) - (a.isMp4 ? 1 : 0)) || ((b.size || 0) - (a.size || 0)))
   if (vidOnly[0] && audOnly[0]) {
-    const vFile = path.join(os.tmpdir(), 'lbodiza-v-' + Date.now() + '.mp4')
-    const aFile = path.join(os.tmpdir(), 'lbodiza-a-' + Date.now() + '.m4a')
-    const outFile = path.join(os.tmpdir(), 'lbodiza-out-' + Date.now() + '.mp4')
+    const vFile = path.join(os.tmpdir(), 'osly-v-' + Date.now() + '.mp4')
+    const aFile = path.join(os.tmpdir(), 'osly-a-' + Date.now() + '.m4a')
+    const outFile = path.join(os.tmpdir(), 'osly-out-' + Date.now() + '.mp4')
     await pipeline(yt.download(info, { format: vidOnly[0].raw }), fs.createWriteStream(vFile))
     await pipeline(yt.download(info, { format: audOnly[0].raw }), fs.createWriteStream(aFile))
     const ok = await new Promise((resolve) => {
@@ -303,10 +310,38 @@ async function fbViaFreeApis(url) {
 }
 
 // ---------- ancien plugin en dernier recours (fichiers intacts, clés intactes) ----------
+// L'ancien plugin envoie ses propres messages (« JE TELECHARGE… », puis son
+// erreur « #report … ») : sans filtre, l'utilisateur voyait TROIS messages
+// pour une seule commande. On lui passe donc une connexion silencieuse qui
+// filtre ses textes ; seuls ses médias (vidéo / audio / image) passent.
+// L'erreur finale reste le message unique en français de ce plugin.
+const OLD_NOISY = /JE TELECHARGE|SUCCÈS|SUCCESS|Cargando|Procesando|#report|QUELQUE CHOSE S'EST MAL PASSÉ|ENLACE \| URL/i
+function quietConn(conn) {
+  return new Proxy(conn, {
+    get(t, k) {
+      // Les messages filtrés renvoient une fausse clé : l'ancien plugin fait
+      // « const {key} = await conn.sendMessage(...) » pour ses messages
+      // d'attente — renvoyer null ferait planter sa déstructuration.
+      const fakeKey = (chat) => ({ key: { id: 'osly-silencieux', remoteJid: chat, fromMe: true } })
+      if (k === 'sendMessage') return async (chat, content, opts) => {
+        const txt = content?.text || content?.caption || ''
+        if (typeof txt === 'string' && OLD_NOISY.test(txt)) return fakeKey(chat)
+        return t.sendMessage(chat, content, opts)
+      }
+      if (k === 'reply') return async (chat, text, ...rest) => {
+        if (typeof text === 'string' && OLD_NOISY.test(text)) return fakeKey(chat)
+        return t.reply(chat, text, ...rest)
+      }
+      const v = t[k]
+      return typeof v === 'function' ? v.bind(t) : v
+    }
+  })
+}
 async function delegateOld(m, extra, file, cmd, url) {
   const mod = await import('./' + file)
   const fn = mod.default || mod
-  await fn(m, { ...extra, args: [url], text: url, command: cmd })
+  const silent = quietConn(extra.conn)
+  await fn(m, { ...extra, conn: silent, args: [url], text: url, command: cmd })
 }
 
 // ---------- handler principal ----------
@@ -315,7 +350,7 @@ let handler = async (m, { conn, args, text, usedPrefix, command }) => {
   const p = usedPrefix || '.'
   const raw = ((args && args.length ? args.join(' ') : '') || text || '').trim()
   const say = (t) => conn.sendMessage(m.chat, { text: t }, { quoted: m })
-  const usage = (ex) => `🎬 *Lbodiza/bot — Téléchargement*\n\nUtilise la commande de cette façon :\n${p}${cmd} ${ex}\n\nPlateformes : YouTube, Instagram, Facebook, TikTok.`
+  const usage = (ex) => `🎬 *Osly — Téléchargement*\n\nUtilise la commande de cette façon :\n${p}${cmd} ${ex}\n\nPlateformes : YouTube, Instagram, Facebook, TikTok.`
   const failed = (raison) => `❌ Impossible de télécharger cette vidéo pour le moment.${raison ? '\nRaison : ' + raison : ''}\n\nRéessaie dans quelques instants, ou essaie un autre lien.`
   const urlMatch = raw.match(/https?:\/\/[^\s]+/i)
   const link = urlMatch ? urlMatch[0].replace(/[).,]+$/, '') : null
@@ -380,7 +415,7 @@ let handler = async (m, { conn, args, text, usedPrefix, command }) => {
       const r = await igViaFreeApis(target)
       if (r?.url) {
         if (r.kind === 'image') {
-          await conn.sendMessage(m.chat, { image: { url: r.url }, caption: 'Lbodiza/bot' }, { quoted: m })
+          await conn.sendMessage(m.chat, { image: { url: r.url }, caption: 'Osly' }, { quoted: m })
         } else {
           const ok = await sendVideo(conn, m, { url: r.url, title: 'Vidéo Instagram' })
           if (ok) return
@@ -425,7 +460,7 @@ let handler = async (m, { conn, args, text, usedPrefix, command }) => {
       const r = await tiktokViaApis(target)
       if (r?.url) {
         if (r.kind === 'image') {
-          await conn.sendMessage(m.chat, { image: { url: r.url }, caption: 'Lbodiza/bot' }, { quoted: m })
+          await conn.sendMessage(m.chat, { image: { url: r.url }, caption: 'Osly' }, { quoted: m })
         } else {
           const ok = await sendVideo(conn, m, { url: r.url, title: r.title || 'Vidéo TikTok' })
           if (ok) return

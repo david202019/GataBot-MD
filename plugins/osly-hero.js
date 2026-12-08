@@ -1,4 +1,4 @@
-// Lbodiza/bot — outils (.hero)
+// Osly — outils (.hero)
 // Menu des outils gardés par le propriétaire. Les outils eux-mêmes sont
 // dans les plugins herramientas-* / convertidor-* déjà chargés.
 let handler = async (m, {conn, usedPrefix}) => {

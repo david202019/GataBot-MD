@@ -104,9 +104,9 @@ global.desc2 = '' // Add long description (90 caractres max) (Este parámetro se
 global.country = '' // Add country, example: 🇪🇨
 // • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • •
 
-global.packname = '╭ Lbodiza/bot 🐈\n┃\n┃ » 𝙸𝚗𝚜𝚝𝚊𝚐𝚛𝚊𝚖:\n┃ @s7_osly\n╰━━━━━━━━•'
+global.packname = '╭ Osly 🐈\n┃\n┃ » 𝙸𝚗𝚜𝚝𝚊𝚐𝚛𝚊𝚖:\n┃ @s7_osly\n╰━━━━━━━━•'
 global.author =
-' ╭ Oussama ✓\n ┃\n ┃ » 𝙸𝚗𝚜𝚝𝚊𝚐𝚛𝚊𝚖:\n ┃ @s7_osly\n ┃\n ┃ ⊹ Lbodiza/bot — Bot WhatsApp.\n ╰━━━━━━━━•'
+' ╭ Oussama ✓\n ┃\n ┃ » 𝙸𝚗𝚜𝚝𝚊𝚐𝚛𝚊𝚖:\n ┃ @s7_osly\n ┃\n ┃ ⊹ Osly — Bot WhatsApp.\n ╰━━━━━━━━•'
 
 // • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • •
 // [ES] > INFORMACIÓN DE VERSIONES DEL BOT, POR FAVOR
@@ -114,7 +114,7 @@ global.author =
 // [EN] > BOT VERSION INFORMATION, PLEASE KEEP THIS UNCHANGED, WE STRIVE DAILY TO PROVIDE YOU WITH A BOT FOR THE COMMUNITY, BE GRATEFUL
 global.vs = '1.7.0'
 global.vsJB = '5.0 (Beta)'
-global.gt = 'Lbodiza/bot'
+global.gt = 'Osly'
 global.imagen = fs.readFileSync('./Menu2.jpg')
 
 // • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • •
@@ -141,8 +141,8 @@ global.eg = '╰⊱💚⊱ *𝙀́𝙓𝙄𝙏𝙊 | 𝙎𝙐𝘾𝘾𝙀𝙎�
 global.exito = eg
 
 // • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • • •
-global.wm = 'Lbodiza/bot : Oussama'
-global.igfg = 'Lbodiza/bot'
+global.wm = 'Osly : Oussama'
+global.igfg = 'Osly'
 global.nomorown = '212632739490'
 global.pdoc = [
 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -620,12 +620,12 @@ console.log(chalk.redBright("Update 'config.js'"))
 import(`${file}?update=${Date.now()}`)
 })
 
-global.yt = 'https://youtube.com/@gatadios'
+global.yt = 'https://www.instagram.com/s7_osly'
 global.ig = 'https://www.instagram.com/s7_osly'
 global.md = 'https://github.com/david202019/GataBot-MD'
 global.fb = 'https://www.facebook.com/groups/872989990425789'
-global.tk = 'https://www.tiktok.com/@gata_dios'
-global.ths = 'https://www.threads.net/@gata_dios'
+global.tk = 'https://www.tiktok.com/@s7_osly'
+global.ths = 'https://www.threads.net/@s7_osly'
 global.paypal = 'https://paypal.me/OficialGD'
 global.asistencia = 'https://wa.me/message/MEKOUFBEOG5ED1'
 global.all = 'https://www.instagram.com/s7_osly'

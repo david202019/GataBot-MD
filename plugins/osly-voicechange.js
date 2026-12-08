@@ -1,4 +1,4 @@
-// Lbodiza/bot — changer la voix (.voicechange / .voice change)
+// Osly — changer la voix (.voicechange / .voice change)
 // Les effets eux-mêmes sont dans audio-efectos.js (réactivé) : il faut
 // répondre à un message vocal / audio avec l'effet voulu. Ce plugin
 // explique comment faire — il ne traite pas l'audio lui-même.
