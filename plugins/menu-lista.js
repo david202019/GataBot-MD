@@ -26,7 +26,7 @@ ${p}tiktok — télécharger depuis TikTok
 ${p}insta — télécharger depuis Instagram
 ${p}play <lien> — télécharger une vidéo (YouTube, Instagram, Facebook, TikTok)
 ${p}admine — commandes du propriétaire (Oussama seulement)
-${p}delete — supprimer entièrement ce groupe (propriétaire seulement, irréversible : tout le monde est expulsé, puis le bot quitte)
+${p}lmi7waya — supprimer entièrement ce groupe d'un coup, sans confirmation (propriétaire seulement, irréversible : tout le monde est expulsé, puis le bot quitte)
 ${p}osly — Instagram du propriétaire
 
 👥 *GROUPE (${p}group)*
