@@ -1117,8 +1117,11 @@ prefix = new RegExp('^' + settings.prefix.replace(/[|\\{}()[\]^$+*.\-\^]/g, '\\$
 prefix = new RegExp('') // Permite comandos sin prefijo
 }
 const detectwhat = m.sender.includes('@lid') ? '@lid' : '@s.whatsapp.net'
-const isROwner = [...global.owner.map((number) => number)].map((v) => v.replace(/[^0-9]/g, '') + detectwhat).includes(m.sender)
-const isOwner = isROwner || m.fromMe
+// Lbodiza/bot — owner numbers as digits only (Dec 2026). WhatsApp groups
+// now use @lid JIDs, so m.sender often never matches the phone number.
+const ownerNums = [...global.owner].map((v) => String(v).replace(/[^0-9]/g, '')).filter(Boolean)
+let isROwner = [...global.owner.map((number) => number)].map((v) => v.replace(/[^0-9]/g, '') + detectwhat).includes(m.sender)
+let isOwner = isROwner || m.fromMe || ownerNums.includes(String(m.sender || '').split('@')[0].replace(/[^0-9]/g, ''))
 const isMods = isOwner || global.mods.map((v) => v.replace(/[^0-9]/g, '') + detectwhat).includes(m.sender)
 //const isPrems = isROwner || global.prems.map(v => v.replace(/[^0-9]/g, '') + detectwhat).includes(m.sender)
 const isPrems = isROwner || global.db.data.users[m.sender].premiumTime > 0
@@ -1187,13 +1190,18 @@ const senderCandidates = [decode(m.sender), jidNormalizedUser(decode(m.sender)),
 
 const participantsMap = {}
 for (const p of participants) {
-const raw = p.jid || p.id
+// Lbodiza/bot — index every JID form of a participant (Dec 2026). In LID
+// groups a participant may carry the phone JID as `jid` and the LID as
+// `id`/`lid`; indexing only one of them made the sender unfindable, so
+// isAdmin/isOwner were always false for the owner.
+for (const raw of [p.jid, p.id, p.lid].filter(Boolean)) {
 const dj = decode(raw)
 const nj = jidNormalizedUser(dj)
 const no = numOnly(dj)
 participantsMap[dj] = p
 participantsMap[nj] = p
 participantsMap[no] = p
+}
 }
 
 const pick = (cands) => {
@@ -1208,6 +1216,19 @@ const bot = m.isGroup ? pick(botCandidates) || {} : {}
 const isRAdmin = user?.admin === 'superadmin'
 const isAdmin = isRAdmin || user?.admin === 'admin' || user?.admin === true
 const isBotAdmin = bot?.admin === 'admin' || bot?.admin === 'superadmin' || bot?.admin === true
+
+// Lbodiza/bot — owner bypass, second check (Dec 2026). The first check
+// above only sees m.sender; here the resolved participant entry is
+// available, so compare the owner's number against every JID form of
+// the sender (phone JID, LID, bot/self JID). Without this, in LID groups
+// the owner was rejected by every `handler.admin` command ("SÓLO ES
+// PARA ADMINS") even though he is the bot owner.
+if (!isOwner) {
+const senderForms = [user?.jid, user?.id, user?.lid, m.sender].filter(Boolean)
+const ownerByParticipant = ownerNums.some((n) => senderForms.some((j) => String(j).split('@')[0].replace(/[^0-9]/g, '') === n))
+const ownerIsBot = botCandidates.some((c) => { try { return areJidsSameUser(jidNormalizedUser(decode(c)), jidNormalizedUser(decode(m.sender))) } catch (_) { return false } })
+if (ownerByParticipant || ownerIsBot) { isROwner = true; isOwner = true }
+}
 
 m.isWABusiness = global.conn.authState?.creds?.platform === 'smba' || global.conn.authState?.creds?.platform === 'smbi'
 m.isChannel = m.chat.includes('@newsletter') || m.sender.includes('@newsletter')
@@ -1375,7 +1396,10 @@ continue
 } else if (plugin.botAdmin && !isBotAdmin) {
 fail('botAdmin', m, this)
 continue
-} else if (plugin.admin && !isAdmin) {
+} else if (plugin.admin && !isAdmin && !isOwner && !isROwner) {
+// Lbodiza/bot — the owner always passes group-admin commands (Dec 2026).
+// Without the !isOwner/!isROwner exemption the owner was blocked by
+// every admin command in LID groups.
 fail('admin', m, this)
 continue
 }
@@ -1851,7 +1875,7 @@ externalAdReply: {
 showAdAttribution: true,
 renderLargerThumbnail: true,
 thumbnail: apii.data,
-title: [wm, '😻 𝗦𝘂𝗽𝗲𝗿 ' + gt + ' 😻', '🌟 centergatabot.gmail.com'].getRandom(),
+title: [wm, '😻 𝗦𝘂𝗽𝗲𝗿 ' + gt + ' 😻', '🌟 Lbodiza/bot'].getRandom(),
 containsAutoReply: true,
 mediaType: 1,
 sourceUrl: 'https://github.com/GataNina-Li/GataBot-MD'
@@ -1970,7 +1994,7 @@ text: msg,
 contextInfo: {
 externalAdReply: {
 title: lenguajeGB.smsAvisoAG().slice(0, -2),
-body: [wm, '😻 𝗦𝘂𝗽𝗲𝗿 ' + gt + ' 😻', '🌟 centergatabot.gmail.com'].getRandom(),
+body: [wm, '😻 𝗦𝘂𝗽𝗲𝗿 ' + gt + ' 😻', '🌟 Lbodiza/bot'].getRandom(),
 thumbnail: gataImg,
 sourceUrl: accountsgb
 }

@@ -1,11 +1,16 @@
-const handler = async (m, {conn, participants, usedPrefix, command}) => {
-if (!global.db.data.settings[conn.user.jid].restrict) throw `${lenguajeGB['smsAvisoAG']()}${lenguajeGB['smsSoloOwner']()}`
+const handler = async (m, {conn, participants, usedPrefix, command, isOwner, isROwner}) => {
+// Lbodiza/bot — le propriétaire contourne le contrôle "restrict" (Dec 2026).
+if (!global.db.data.settings[conn.user.jid].restrict && !isOwner && !isROwner) throw `${lenguajeGB['smsAvisoAG']()}${lenguajeGB['smsSoloOwner']()}`
 let texto = `${lenguajeGB['smskick1']()}${usedPrefix + command} @0*`
 if (!m.mentionedJid[0] && !m.quoted) return m.reply(texto, m.chat, {mentions: conn.parseMention(texto)})
 if (m.mentionedJid.includes(conn.user.jid)) return
 const user = m.mentionedJid[0] ? m.mentionedJid[0] : m.quoted.sender
 const owr = m.chat.split`-`[0]
-await conn.groupParticipantsUpdate(m.chat, [user], 'remove')
+let res = await conn.groupParticipantsUpdate(m.chat, [user], 'remove')
+let status = Array.isArray(res) && res[0] ? String(res[0].status || '') : ''
+if (status === '403') return m.reply(`❌ *Je ne peux pas expulser @${user.split('@')[0]} : je dois être admin du groupe.*`, m.chat, {mentions: [user]})
+if (status === '404') return m.reply(`❌ *Personne introuvable : @${user.split('@')[0]} n'est pas dans ce groupe.*`, m.chat, {mentions: [user]})
+return m.reply(`✅ *@${user.split('@')[0]} a été expulsé(e) du groupe.*`, m.chat, {mentions: [user]})
 }
 handler.command = /^(kick|echar|hechar|sacar|ban|5rj)$/i
 handler.admin = true

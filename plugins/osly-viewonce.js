@@ -3,6 +3,14 @@
 // le média et le renvoie comme une photo / vidéo normale, visible à
 // nouveau. Fonctionne aussi pour une photo / vidéo normale citée.
 // Image et vidéo sont prises en charge (l'audio à vue unique aussi).
+//
+// Pourquoi le message ORIGINAL est nécessaire (Dec 2026) : WhatsApp
+// retire les métadonnées de téléchargement (url, directPath, mediaKey)
+// des médias à vue unique dans quotedMessage. Télécharger depuis la
+// citation seule échoue donc toujours, même si la photo n'a jamais été
+// ouverte. Le bot met désormais en cache chaque message reçu
+// (lib/simple.js, global._msgCache + conn.chats) : .viewonce retrouve
+// le message original par son id et télécharge depuis celui-ci.
 import { downloadContentFromMessage } from '@whiskeysockets/baileys'
 
 function unwrapMessage(raw) {
@@ -25,6 +33,21 @@ async function streamToBuffer(stream) {
   return buffer
 }
 
+// Télécharge le média d'un message brut (WebMessageInfo) déjà déballé.
+async function downloadFromRaw(rawMsg) {
+  if (!rawMsg) return null
+  const inner = unwrapMessage(rawMsg.message || rawMsg)
+  if (!inner) return null
+  const innerType = Object.keys(inner)[0]
+  const media = inner?.[innerType]
+  const kinds = {imageMessage: 'image', videoMessage: 'video', audioMessage: 'audio'}
+  if (!media || !kinds[innerType]) return null
+  if (!media.url && !media.directPath) return null
+  const buffer = await streamToBuffer(await downloadContentFromMessage(media, kinds[innerType]))
+  if (!buffer?.length) return null
+  return {buffer, kind: kinds[innerType], caption: media.caption || ''}
+}
+
 let handler = async (m, {conn, usedPrefix}) => {
   const p = usedPrefix || '.'
   const usage = `👁️ *VOIR UNE PHOTO À VUE UNIQUE — ${p}viewonce*\n\nRéponds à une photo ou une vidéo à vue unique avec ${p}viewonce, et je te la renvoie comme une photo / vidéo normale, visible à nouveau.\n\nExemple : réponds à la photo à vue unique avec ${p}viewonce`
@@ -36,47 +59,66 @@ let handler = async (m, {conn, usedPrefix}) => {
   let buffer = null
   let kind = null
   let caption = ''
+  const quotedId = q.id || ''
 
-  // 1) Essai simple : le téléchargement du message cité (la fonction
-  // extractMessageContent de Baileys déballe déjà les messages à vue
-  // unique dans la plupart des cas, comme pour .toimg).
+  // 1) Message ORIGINAL depuis le cache (la bonne source : il contient
+  // la clé média et l'URL, que la citation ne contient pas).
   try {
-    const mediaType = q.mediaType || ''
-    if (/image|video|audio/.test(mediaType)) {
-      const dl = await q.download?.()
+    const orig = m.getQuotedObj ? m.getQuotedObj() : null
+    if (orig?.mediaMessage) {
+      const dl = await orig.download?.()
       if (dl && dl.length) {
         buffer = dl
-        kind = mediaType.replace(/Message$/, '')
-        caption = q.caption || ''
+        kind = (orig.mediaType || '').replace(/Message$/, '')
+        caption = orig.caption || ''
       }
     }
-  } catch (_) {
-    // On passe au déballage manuel ci-dessous.
+  } catch (e) {
+    console.error('[viewonce] message original (getQuotedObj) échoué :', e?.message || e)
   }
 
-  // 2) Déballage manuel : le message cité peut encore être enveloppé
-  // dans viewOnceMessage / viewOnceMessageV2 / ephemeralMessage.
+  // 2) Message ORIGINAL brut depuis global._msgCache.
+  if (!buffer && quotedId && global._msgCache?.get) {
+    try {
+      const raw = global._msgCache.get(quotedId)
+      const got = await downloadFromRaw(raw)
+      if (got) { buffer = got.buffer; kind = got.kind; caption = got.caption }
+    } catch (e) {
+      console.error('[viewonce] message original (cache) échoué :', e?.message || e)
+    }
+  }
+
+  // 3) Essai simple : le téléchargement du message cité (fonctionne
+  // pour les médias normaux, dont la citation garde les métadonnées).
   if (!buffer) {
     try {
-      const raw = q.vM?.message || q.message || null
-      const inner = unwrapMessage(raw)
-      if (inner) {
-        const innerType = Object.keys(inner)[0]
-        const media = inner?.[innerType]
-        const kinds = {imageMessage: 'image', videoMessage: 'video', audioMessage: 'audio'}
-        if (media && kinds[innerType]) {
-          kind = kinds[innerType]
-          caption = media.caption || ''
-          buffer = await streamToBuffer(await downloadContentFromMessage(media, kind))
+      const mediaType = q.mediaType || ''
+      if (/image|video|audio/.test(mediaType)) {
+        const dl = await q.download?.()
+        if (dl && dl.length) {
+          buffer = dl
+          kind = mediaType.replace(/Message$/, '')
+          caption = q.caption || ''
         }
       }
     } catch (e) {
-      console.error('[viewonce] téléchargement manuel échoué :', e?.message || e)
+      console.error('[viewonce] téléchargement cité échoué :', e?.message || e)
+    }
+  }
+
+  // 4) Déballage manuel de la citation.
+  if (!buffer) {
+    try {
+      const raw = q.vM?.message || q.message || null
+      const got = await downloadFromRaw({message: raw})
+      if (got) { buffer = got.buffer; kind = got.kind; caption = got.caption }
+    } catch (e) {
+      console.error('[viewonce] déballage manuel échoué :', e?.message || e)
     }
   }
 
   if (!buffer || !buffer.length || !kind) {
-    return conn.sendMessage(m.chat, {text: `❌ *Impossible de récupérer ce média.*\n\nIl a peut-être déjà été vu ou il a expiré : une photo à vue unique ne peut être récupérée qu'avant d'être ouverte.\n\nRéponds à une photo / vidéo à vue unique *non encore ouverte* avec ${p}viewonce.`}, {quoted: m})
+    return conn.sendMessage(m.chat, {text: `❌ *Impossible de récupérer ce média.*\n\nIl a peut-être déjà été vu ou il a expiré, ou le bot n'était pas en ligne quand il a été envoyé : une photo à vue unique ne peut être récupérée qu'avant d'être ouverte, et seulement si le bot l'a reçue.\n\nRéponds à une photo / vidéo à vue unique *non encore ouverte* avec ${p}viewonce, sans redémarrer le bot entre-temps.`}, {quoted: m})
   }
 
   try {
