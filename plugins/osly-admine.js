@@ -17,7 +17,8 @@ ${p}banchat — bannir ce chat
 ${p}unbanchat — débannir ce chat
 ${p}block / ${p}unblock — bloquer / débloquer un numéro
 ${p}setprefix <préfixe> — changer le préfixe des commandes
-${p}addowner <numéro> — ajouter un propriétaire`
+${p}addowner <numéro> — ajouter un propriétaire
+${p}delete — supprimer entièrement un groupe (tout le monde est expulsé, puis le bot quitte)`
   await conn.sendMessage(m.chat, {text}, {quoted: m})
 }
 handler.help = ['admine']
