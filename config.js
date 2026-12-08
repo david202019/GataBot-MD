@@ -13,9 +13,7 @@ import { ar, en, es, fr, id, pt } from './lib/idiomas/total-idiomas.js'
 // [ES] > Agrega el número que será Bot y los que serán propietarios.
 // [EN] > Add the number that will be Bot and those that will be owners.
 global.owner = [
-'212632739490',
-'212777650477',
-'212771752997'
+'212632739490'
 ]
 
 global.mods = []

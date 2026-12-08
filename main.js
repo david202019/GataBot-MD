@@ -379,9 +379,16 @@ const respaldoDir = join(__dirname, 'BackupSession')
 //   n'a pas réussi. Tant qu'il est vrai, restoreCreds() ne doit JAMAIS
 //   restaurer les sauvegardes : elles contiennent les anciens identifiants
 //   invalides, et les restaurer refait 401 + un nouveau code.
-// - lastPairingCodeAt : date du dernier code de liaison affiché. Un code
-//   ne doit pas être régénéré plus d'une fois toutes les 90 secondes :
-//   l'utilisateur n'a pas le temps d'entrer un code qui change chaque minute.
+// - Code de liaison : UN SEUL code par liaison, JAMAIS régénéré
+//   automatiquement. L'ancien minuteur automatique a été supprimé :
+//   il redemandait un nouveau code à intervalles réguliers, et chaque
+//   nouveau code invalidait celui que l'utilisateur était en train
+//   d'entrer dans WhatsApp (« Couldn't link device »). Un nouveau code
+//   n'est demandé que si WhatsApp invalide la session (401) ou si le
+//   bot redémarre. Note honnête : c'est WhatsApp qui décide combien de
+//   temps un code reste valable ; le bot ne peut pas faire durer un code
+//   7 jours, il peut seulement ne jamais en redemander un autre tant
+//   que l'utilisateur n'a pas entré celui affiché.
 let sessionInvalidated = false
 // Osly — correctif Déc 2026 (boucle 401) : vrai seulement après une
 // connexion réussie dans CETTE exécution. Après un redémarrage du
@@ -389,8 +396,6 @@ let sessionInvalidated = false
 // restoreCreds() pourrait ressusciter les anciens identifiants invalides
 // avant même qu'un code de liaison soit affiché.
 let hadValidSession = false
-let lastPairingCodeAt = 0
-const PAIRING_CODE_MIN_INTERVAL_MS = 90 * 1000
 const credsFile = join(global.rutaBot, global.creds)
 const backupFile = join(respaldoDir, global.creds)
 
@@ -621,23 +626,16 @@ let pairingCodeAttempts = 0
 const MAX_PAIRING_CODE_ATTEMPTS = 5
 
 async function requestPairingCodeForBot() {
+// Osly — correctif Déc 2026 : UN SEUL code de liaison par liaison.
+// Si un code a déjà été affiché (pairingCodePrinted), on ne redemande
+// JAMAIS un autre code tant que l'utilisateur ne l'a pas entré : chaque
+// nouveau code invalide le précédent et WhatsApp répond alors
+// « Couldn't link device ». Un nouveau code n'est demandé que si la
+// session est invalidée (401 : handleSessionInvalid401 remet
+// pairingCodePrinted à false) ou si le bot redémarre. Une seule demande
+// à la fois (pairingCodeInFlight) : deux demandes en parallèle
+// s'invalident mutuellement.
 if (pairingCodePrinted || pairingCodeInFlight) return
-// Osly — correctif Déc 2026 (boucle 401) : un code de liaison ne doit pas
-// être régénéré plus d'une fois toutes les 90 secondes. L'utilisateur a
-// besoin de temps pour l'entrer dans WhatsApp ; un nouveau code invalide
-// le précédent. Si on est dans la fenêtre de 90 s, on garde le code déjà
-// affiché et on reprogramme une demande pour après la fenêtre, au cas où
-// l'ancien code serait expiré (la demande est annulée si le bot est
-// connecté entre-temps : creds.json existe / session enregistrée).
-if (lastPairingCodeAt && Date.now() - lastPairingCodeAt < PAIRING_CODE_MIN_INTERVAL_MS) {
-const waitMs = PAIRING_CODE_MIN_INTERVAL_MS - (Date.now() - lastPairingCodeAt)
-console.log('[LINK] Un code de liaison a déjà été affiché il y a moins de 90 secondes : entrez ce code dans WhatsApp (Appareils liés > Lier avec le numéro de téléphone). Aucun nouveau code ne sera demandé avant 90 secondes.')
-setTimeout(() => {
-pairingCodePrinted = false
-requestPairingCodeForBot().catch((e) => console.log('[LINK] erreur inattendue : ' + (e?.message || e)))
-}, waitMs)
-return
-}
 if (fs.existsSync(`./${global.authFile}/creds.json`)) return
 if (!methodCode && opcion !== '2') return
 const sock = global.conn
@@ -655,8 +653,7 @@ const codeBot = await sock.requestPairingCode(addNumber)
 if (!codeBot) throw new Error('requestPairingCode a renvoyé un code vide')
 const formatted = codeBot.match(/.{1,4}/g)?.join('-') || codeBot
 pairingCodePrinted = true
-lastPairingCodeAt = Date.now()
-console.log('[LINK] Vous avez 90 secondes pour entrer ce code dans WhatsApp : Appareils liés > Lier un appareil > Lier avec le numéro de téléphone. Ne demandez pas un nouveau code, celui-ci reste valable.')
+console.log('[LINK] Prenez votre temps pour entrer ce code dans WhatsApp : Appareils liés > Lier un appareil > Lier avec le numéro de téléphone. Ne demandez pas un nouveau code, celui-ci reste valable jusqu’à ce que vous l’entriez ou que vous redémarriez le bot. Vérifiez que le compte WhatsApp est bien le 212632739490, le numéro pour lequel ce code a été demandé — si WhatsApp répond « Couldn’t link device », c’est que le compte WhatsApp n’est pas ce numéro-là.')
 process.stdout.write('\n[CODE DE LIAISON] ' + formatted + '\n')
 process.stdout.write('WhatsApp > Linked devices > Link with phone number > ' + formatted + '\n\n')
 } catch (e) {
@@ -770,11 +767,11 @@ requestPairingCodeForBot().catch((e) => console.log('[LINK] erreur inattendue : 
 if (connection == 'open') {
 console.log(chalk.bold.greenBright(mid.mConexion))
 // Osly — correctif Déc 2026 (boucle 401) : connexion réussie, la session
-// est de nouveau valide : les sauvegardes peuvent reprendre, et le
-// minuteur du code de liaison est réinitialisé.
+// est de nouveau valide : les sauvegardes peuvent reprendre, et plus
+// aucun code de liaison ne sera demandé tant que la session est valide
+// (seul un 401 pourra en redemander un nouveau).
 sessionInvalidated = false
 hadValidSession = true
-lastPairingCodeAt = 0
 pairingCodeAttempts = 0
 await joinChannels(conn)
 }
