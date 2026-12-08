@@ -676,7 +676,8 @@ const LIGHT_ENABLED_FILES = new Set([
 'descargas-tiktok.js',
 'descargas-ig.js',
 'menu-audios.js',
-'audio-efectos.js'
+'audio-efectos.js',
+'osly-viewonce.js'
 ])
 const LIGHT_DISABLED_PREFIXES = [
 'descargas-',

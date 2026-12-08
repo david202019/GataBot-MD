@@ -12,6 +12,7 @@ ${p}toimg — convertir un sticker en image (réponds à un sticker)
 ${p}tomp3 — convertir une vidéo / un audio en MP3
 ${p}tts <texte> — convertir un texte en voix
 ${p}tourl — convertir une image en lien
+${p}viewonce — revoir une photo / vidéo à vue unique (réponds au média)
 ${p}google <texte> — recherche Google
 
 Tape ${p}menu pour revenir au menu principal.`

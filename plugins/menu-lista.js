@@ -16,6 +16,7 @@ ${p}audios — audios et effets prêts à l'emploi
 ${p}group — gestion du groupe
 ${p}sticker — créer un sticker
 ${p}hero — outils
+${p}viewonce — revoir une photo / vidéo à vue unique (réponds au média)
 ${p}google — recherche Google
 ${p}voicechange — changer la voix
 ${p}ytmp4 — télécharger une vidéo YouTube
