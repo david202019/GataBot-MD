@@ -52,7 +52,8 @@ MessageRetryMap,
 fetchLatestWaWebVersion,
 fetchLatestBaileysVersion,
 makeCacheableSignalKeyStore,
-jidNormalizedUser
+jidNormalizedUser,
+downloadContentFromMessage
 } = await import('@whiskeysockets/baileys')
 const {CONNECTING} = ws
 const {chain} = lodash
@@ -85,6 +86,106 @@ global.atob = (b64) => Buffer.from(b64, 'base64').toString('binary')
 
 protoType()
 serialize()
+// Lbodiza/bot — correctifs Déc 2026 : @lid, crash handler, .viewonce.
+// (1) groupMetadata : Baileys 7 renvoie les participants avec id=@lid et
+// phoneNumber=numéro. handler.js ne trouve le participant (expéditeur /
+// bot) que par JID téléphone ou LID : on met le numéro en id canonique
+// pour que isAdmin / isBotAdmin / isOwner fonctionnent pour l'expéditeur
+// ET pour le bot (sans ça, le bot est admin mais ses commandes .add /
+// .5rj / .tl3 / .tag ne s'exécutent pas).
+// (2) .viewonce : on sauvegarde le média dès son arrivée sur le disque
+// (./tmp/viewonce/<id>.bin + .json, 20 derniers max). Le cache mémoire
+// seul ne suffit pas : un redémarrage vide le cache et .viewonce échouait
+// même pour une photo jamais ouverte. Le média est sauvé dès l'arrivée,
+// donc un redémarrage après ne le perd plus.
+const VIEWONCE_MAX_FILES = 20
+function lbodizaViewonceDir() {
+return join(global.__dirname(import.meta.url), 'tmp', 'viewonce')
+}
+function lbodizaUnwrapViewonce(message) {
+let cur = message
+for (let i = 0; i < 5 && cur; i++) {
+if (cur.viewOnceMessage?.message) cur = cur.viewOnceMessage.message
+else if (cur.viewOnceMessageV2?.message) cur = cur.viewOnceMessageV2.message
+else if (cur.viewOnceMessageV2Extension?.message) cur = cur.viewOnceMessageV2Extension.message
+else if (cur.ephemeralMessage?.message) cur = cur.ephemeralMessage.message
+else break
+}
+if (!cur) return null
+const t = Object.keys(cur)[0]
+if (t === 'imageMessage' || t === 'videoMessage' || t === 'audioMessage') return cur
+return null
+}
+function lbodizaSaveViewonceMedia(sock) {
+if (!sock || !sock.ev || typeof sock.ev.on !== 'function') return
+sock.ev.on('messages.upsert', async ({messages}) => {
+for (const rawMsg of messages || []) {
+try {
+if (!rawMsg || rawMsg.key?.fromMe) continue
+const inner = lbodizaUnwrapViewonce(rawMsg.message)
+if (!inner) continue
+const kind = inner.imageMessage ? 'image' : inner.videoMessage ? 'video' : inner.audioMessage ? 'audio' : null
+if (!kind) continue
+const media = inner[kind + 'Message']
+if (!media || (!media.url && !media.directPath)) {
+console.log('[viewonce] média à vue unique sans url/directPath, sauvegarde impossible : ' + (rawMsg.key?.id || '?'))
+continue
+}
+const stream = await downloadContentFromMessage(media, kind)
+let buf = Buffer.from([])
+for await (const chunk of stream) buf = Buffer.concat([buf, chunk])
+if (!buf.length) {
+console.log('[viewonce] téléchargement vide, sauvegarde impossible : ' + (rawMsg.key?.id || '?'))
+continue
+}
+const dir = lbodizaViewonceDir()
+try {
+if (!fs.existsSync(dir)) fs.mkdirSync(dir, {recursive: true})
+} catch {}
+const safeId = String(rawMsg.key?.id || Date.now()).replace(/[^A-Za-z0-9_-]/g, '_')
+fs.writeFileSync(join(dir, safeId + '.bin'), buf)
+fs.writeFileSync(join(dir, safeId + '.json'), JSON.stringify({kind, caption: media.caption || '', chat: rawMsg.key?.remoteJid || '', sender: rawMsg.key?.participant || rawMsg.participant || '', time: Date.now()}))
+try {
+const files = fs.readdirSync(dir).filter((f) => f.endsWith('.bin')).map((f) => ({f, t: fs.statSync(join(dir, f)).mtimeMs})).sort((a, b) => b.t - a.t)
+for (const old of files.slice(VIEWONCE_MAX_FILES)) {
+try {
+fs.unlinkSync(join(dir, old.f))
+fs.unlinkSync(join(dir, old.f.replace(/\.bin$/, '.json')))
+} catch {}
+}
+} catch {}
+console.log('[viewonce] média à vue unique sauvegardé : ' + (rawMsg.key?.id || '?') + ' (' + kind + ', ' + buf.length + ' o)')
+} catch (e) {
+console.log('[viewonce] sauvegarde échouée (' + (rawMsg?.key?.id || '?') + ') : ' + (e?.message || e))
+}
+}
+})
+}
+function wrapSocketHelpers(sock) {
+if (!sock || sock._lbodizaWrapped) return sock
+sock._lbodizaWrapped = true
+try {
+const origGroupMetadata = typeof sock.groupMetadata === 'function' ? sock.groupMetadata.bind(sock) : null
+if (origGroupMetadata) {
+sock.groupMetadata = async (jid) => {
+const meta = await origGroupMetadata(jid).catch(() => null)
+if (meta && Array.isArray(meta.participants)) {
+meta.participants = meta.participants.map((p) => {
+if (!p || typeof p !== 'object') return p
+const phone = p.phoneNumber ? String(p.phoneNumber) : ''
+return {...p, id: phone || p.id, lid: p.lid || p.id, phoneNumber: phone || p.phoneNumber}
+})
+}
+return meta
+}
+}
+} catch (e) {
+console.log('[groupe] normalisation groupMetadata impossible : ' + (e?.message || e))
+}
+lbodizaSaveViewonceMedia(sock)
+return sock
+}
+
 
 global.__filename = function filename(pathURL = import.meta.url, rmPrefix = platform !== 'win32') {
 return rmPrefix ? (/file:\/\/\//.test(pathURL) ? fileURLToPath(pathURL) : pathURL) : pathToFileURL(pathURL).toString()
@@ -252,15 +353,15 @@ await Promise.all(savePromises)
 global.db
 .loadDatabase()
 .then(() => {
-console.log('Base de datos lista')
+console.log('Base de données prête')
 })
 .catch((err) => {
-console.error('Error cargando base de datos:', err)
+console.error('Erreur de chargement de la base de données :', err)
 })
 
 async function gracefulShutdown() {
 await global.db.save()
-console.log('Guardando base de datos antes de cerrar...')
+console.log('Sauvegarde de la base de données avant de fermer...')
 process.exit(0)
 }
 process.on('SIGINT', gracefulShutdown)
@@ -297,22 +398,22 @@ const FALLBACK_WA_VERSION = [2, 3000, 1057620564]
 let version = FALLBACK_WA_VERSION
 try {
 const waWeb = await fetchLatestWaWebVersion()
-console.log('[WA version] fetchLatestWaWebVersion:', waWeb?.version, 'isLatest:', waWeb?.isLatest)
+console.log('[WA version] version WhatsApp Web récupérée :', waWeb?.version, 'isLatest:', waWeb?.isLatest)
 if (waWeb?.isLatest && Array.isArray(waWeb.version)) {
 version = waWeb.version
 } else {
 const baileysVer = await fetchLatestBaileysVersion()
-console.log('[WA version] fetchLatestBaileysVersion:', baileysVer?.version, 'isLatest:', baileysVer?.isLatest)
+console.log('[WA version] version Baileys récupérée :', baileysVer?.version, 'isLatest:', baileysVer?.isLatest)
 if (baileysVer?.isLatest && Array.isArray(baileysVer.version)) {
 version = baileysVer.version
 } else {
-console.log('[WA version] live fetch failed, using pinned fallback:', FALLBACK_WA_VERSION)
+console.log('[WA version] récupération en direct échouée, utilisation du repli épinglé :', FALLBACK_WA_VERSION)
 }
 }
 } catch (e) {
-console.log('[WA version] fetch failed, using pinned fallback:', FALLBACK_WA_VERSION, e?.message || e)
+console.log('[WA version] récupération échouée, utilisation du repli épinglé :', FALLBACK_WA_VERSION, e?.message || e)
 }
-console.log('[WA version] using:', version)
+console.log('[WA version] version utilisée :', version)
 let phoneNumber = global.botNumberCode
 const methodCodeQR = process.argv.includes('qr')
 const methodCode = !!phoneNumber || process.argv.includes('code')
@@ -390,13 +491,16 @@ return ''
 msgRetryCounterCache: msgRetryCounterCache || new Map(),
 userDevicesCache: userDevicesCache || new Map(),
 defaultQueryTimeoutMs: undefined,
-cachedGroupMetadata: (jid) => global.conn?.chats?.[jid] ?? {},
+cachedGroupMetadata: (jid) => global.conn?.chats?.[jid]?.metadata ?? null,
 version,
 keepAliveIntervalMs: 55000,
 maxIdleTimeMs: 60000
 }
 
 global.conn = makeWASocket(connectionOptions)
+
+// Lbodiza/bot — correctifs Déc 2026 (@lid, .viewonce) sur le socket initial.
+wrapSocketHelpers(global.conn)
 
 // Pairing-code linking is handled by requestPairingCodeForBot() below,
 // triggered from connectionUpdate on the `qr` event (Baileys 7.1.1).
@@ -422,13 +526,13 @@ if (opts['server']) (await import('./server.js')).default(global.conn, PORT)
 
 const backupCreds = async () => {
 if (!fs.existsSync(credsFile)) {
-console.log(await tr('[⚠] No se encontró el archivo creds.json para respaldar.'))
+console.log('[⚠] Fichier creds.json introuvable, sauvegarde impossible.')
 return
 }
 const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
 const newBackup = join(respaldoDir, `creds-${timestamp}.json`)
 fs.copyFileSync(credsFile, newBackup)
-console.log(`[✅] Respaldo creado: ${newBackup}`)
+console.log(`[✅] Sauvegarde créée : ${newBackup}`)
 const backups = fs
 .readdirSync(respaldoDir)
 .filter((file) => file.startsWith('creds-') && file.endsWith('.json'))
@@ -436,7 +540,7 @@ const backups = fs
 while (backups.length > 3) {
 const oldest = backups.shift()
 fs.unlinkSync(join(respaldoDir, oldest))
-console.log(`[🗑️] Respaldo antiguo eliminado: ${oldest}`)
+console.log(`[🗑️] Ancienne sauvegarde supprimée : ${oldest}`)
 }
 }
 
@@ -446,18 +550,18 @@ const backups = fs
 .filter((file) => file.startsWith('creds-') && file.endsWith('.json'))
 .sort((a, b) => fs.statSync(join(respaldoDir, b)).mtimeMs - fs.statSync(join(respaldoDir, a)).mtimeMs)
 if (backups.length === 0) {
-console.log('[⚠] No hay respaldos disponibles para restaurar.')
+console.log('[⚠] Aucune sauvegarde disponible à restaurer.')
 return
 }
 const latestBackup = join(respaldoDir, backups[0])
 fs.copyFileSync(latestBackup, credsFile)
-console.log(`[✅] Restaurado desde respaldo: ${backups[0]}`)
+console.log(`[✅] Restauré depuis la sauvegarde : ${backups[0]}`)
 }
 
 setInterval(
 async () => {
 await backupCreds()
-console.log('[♻️] Respaldo periódico realizado.')
+console.log('[♻️] Sauvegarde périodique effectuée.')
 },
 5 * 60 * 1000
 )
@@ -478,23 +582,23 @@ if (fs.existsSync(`./${global.authFile}/creds.json`)) return
 if (!methodCode && opcion !== '2') return
 const sock = global.conn
 if (!sock || typeof sock.requestPairingCode !== 'function') {
-console.log('[LINK] requestPairingCode no disponible en este socket')
+console.log('[LINK] requestPairingCode indisponible sur ce socket')
 return
 }
 if (sock.authState?.creds?.registered) return
 pairingCodeInFlight = true
 pairingCodeAttempts++
 const addNumber = String(global.botNumberCode || phoneNumber || '').replace(/[^0-9]/g, '')
-console.log('[LINK] solicitando codigo de vinculacion, intento ' + pairingCodeAttempts + '/' + MAX_PAIRING_CODE_ATTEMPTS + ' para ' + addNumber)
+console.log('[LINK] demande du code de liaison, tentative ' + pairingCodeAttempts + '/' + MAX_PAIRING_CODE_ATTEMPTS + ' pour ' + addNumber)
 try {
 const codeBot = await sock.requestPairingCode(addNumber)
-if (!codeBot) throw new Error('requestPairingCode devolvio vacio')
+if (!codeBot) throw new Error('requestPairingCode a renvoyé un code vide')
 const formatted = codeBot.match(/.{1,4}/g)?.join('-') || codeBot
 pairingCodePrinted = true
 process.stdout.write('\n[CÓDIGO DE VINCULACIÓN] ' + formatted + '\n')
 process.stdout.write('WhatsApp > Linked devices > Link with phone number > ' + formatted + '\n\n')
 } catch (e) {
-console.log('[LINK] error al pedir el codigo, intento ' + pairingCodeAttempts + ': ' + (e?.message || e) + ' statusCode=' + (e?.output?.statusCode || e?.output?.payload?.statusCode || 'n/a'))
+console.log('[LINK] erreur lors de la demande du code, tentative ' + pairingCodeAttempts + ': ' + (e?.message || e) + ' statusCode=' + (e?.output?.statusCode || e?.output?.payload?.statusCode || 'n/a'))
 } finally {
 pairingCodeInFlight = false
 }
@@ -505,7 +609,7 @@ async function connectionUpdate(update) {
 const {connection, lastDisconnect, isNewLogin, qr} = update
 if (connection === 'close') {
 const _reason = new Boom(lastDisconnect?.error)?.output?.statusCode
-process.stdout.write('[LINK] desconectado: reason=' + _reason + ' error=' + (lastDisconnect?.error?.message || lastDisconnect?.error || 'n/a') + '\n')
+process.stdout.write('[LINK] déconnecté : raison=' + _reason + ' erreur=' + (lastDisconnect?.error?.message || lastDisconnect?.error || 'n/a') + '\n')
 }
 global.stopped = connection
 if (isNewLogin) conn.isInit = true
@@ -513,7 +617,7 @@ if (isNewLogin) conn.isInit = true
 if (connection === 'close' && !existsSync(`./${global.authFile}/creds.json`)) {
 if (!printingNoConn) {
 printingNoConn = true
-await logCritical(chalk.bold.redBright('⚠️ SIN CONEXIÓN, BORRE LA CARPETA GataBotSession Y ESCANEA EL CÓDIGO QR ⚠️'))
+await logCritical(chalk.bold.redBright('⚠️ AUCUNE CONNEXION : le bot n\'est pas encore lié à WhatsApp. Liez-le avec le code à 8 chiffres (npm run code) — ne supprimez le dossier GataBotSession qu\'en dernier recours. ⚠️'))
 setTimeout(() => {
 printingNoConn = false
 }, 1500)
@@ -532,7 +636,7 @@ if (opcion == '1' || methodCodeQR) console.log(chalk.bold.yellow(mid.mCodigoQR))
 }
 if (qr && !pairingCodePrinted && pairingCodeAttempts < MAX_PAIRING_CODE_ATTEMPTS) {
 // qr fires even in code mode and means the socket is ready (Baileys docs)
-requestPairingCodeForBot().catch((e) => console.log('[LINK] error inesperado: ' + (e?.message || e)))
+requestPairingCodeForBot().catch((e) => console.log('[LINK] erreur inattendue : ' + (e?.message || e)))
 }
 
 if (connection == 'open') {
@@ -563,6 +667,12 @@ await global.reloadHandler(true).catch(console.error)
 } else if (reason === DisconnectReason.timedOut) {
 console.log(chalk.bold.yellowBright(lenguajeGB['smsConexiontiem']()))
 await global.reloadHandler(true).catch(console.error)
+} else if (reason === 500) {
+// Erreur transitoire du flux WhatsApp (Stream Errored / xml-not-well-formed) :
+// la session est intacte, il suffit de se reconnecter. Ne JAMAIS dire
+// à l'utilisateur de supprimer GataBotSession pour ce cas.
+console.log(chalk.bold.yellowBright('\n⚠️ Erreur temporaire du flux WhatsApp (500), reconnexion en cours… La session est conservée, ne supprimez pas le dossier GataBotSession.'))
+if (conn?.ws.socket == null) await global.reloadHandler(true).catch(console.error)
 } else {
 console.log(chalk.bold.redBright(lenguajeGB['smsConexiondescon'](reason, connection)))
 }
@@ -570,7 +680,7 @@ console.log(chalk.bold.redBright(lenguajeGB['smsConexiondescon'](reason, connect
 }
 
 process.on('uncaughtException', console.error)
-process.on('unhandledRejection', (e) => console.log('[LINK] unhandledRejection: ' + (e?.message || e)))
+process.on('unhandledRejection', (e) => console.log('[LINK] rejet non géré : ' + (e?.message || e)))
 
 let isInit = true
 let handler = await import('./handler.js')
@@ -595,6 +705,7 @@ global.conn.ws.close()
 } catch {}
 conn.ev.removeAllListeners?.()
 global.conn = makeWASocket(connectionOptions, {chats: oldChats})
+wrapSocketHelpers(global.conn)
 isInit = true
 }
 if (!isInit) {
@@ -616,8 +727,43 @@ conn.sSubject = lenguajeGB['smsSsubject']()
 conn.sIcon = lenguajeGB['smsSicon']()
 conn.sRevoke = lenguajeGB['smsSrevoke']()
 
-conn.handler = handler.handler.bind(global.conn)
-conn.participantsUpdate = handler.participantsUpdate.bind(global.conn)
+
+// Lbodiza/bot — correctifs Déc 2026 (handler.js : @lid, messages incomplets).
+// handler() plante sur les messages sans expéditeur / sans chat
+// (.includes / .endsWith / .match sur undefined) et sur les participants
+// objets (@lid). On assainit les messages AVANT handler.js et on attrape
+// les erreurs restantes (log en français) au lieu de laisser des
+// rejets non gérés polluer Termux.
+const rawHandler = handler.handler.bind(global.conn)
+conn.handler = async (chatUpdate) => {
+try {
+for (const msg of chatUpdate?.messages || []) {
+if (msg && typeof msg === 'object') {
+if (!msg.key || typeof msg.key !== 'object') msg.key = {}
+if (typeof msg.key.remoteJid !== 'string') msg.key.remoteJid = msg.key.remoteJid ? String(msg.key.remoteJid) : ''
+if (typeof msg.key.id !== 'string') msg.key.id = msg.key.id ? String(msg.key.id) : ''
+if (msg.key.participant != null && typeof msg.key.participant !== 'string') msg.key.participant = String(msg.key.participant)
+if (msg.participant != null && typeof msg.participant !== 'string') msg.participant = String(msg.participant)
+}
+}
+return await rawHandler(chatUpdate)
+} catch (e) {
+console.log('[handler] erreur attrapée (message incomplet ?) : ' + (e?.message || e))
+return null
+}
+}
+const rawParticipantsUpdate = handler.participantsUpdate.bind(global.conn)
+conn.participantsUpdate = async (ev) => {
+try {
+// Baileys 7 envoie les participants en OBJETS ({id:@lid, phoneNumber, admin}).
+// handler.js fait participants[0].split('@') : on normalise en JID chaînes.
+const participants = (ev?.participants || []).map((p) => (typeof p === 'string' ? p : (p?.phoneNumber || p?.id || p?.lid || p?.jid || ''))).filter(Boolean)
+return await rawParticipantsUpdate({...ev, participants})
+} catch (e) {
+console.log('[groupe] participantsUpdate : ' + (e?.message || e))
+return null
+}
+}
 conn.groupsUpdate = handler.groupsUpdate.bind(global.conn)
 conn.onDelete = handler.deleteUpdate.bind(global.conn)
 conn.onCall = handler.callUpdate.bind(global.conn)
@@ -630,6 +776,7 @@ safeOn('message.delete', conn.onDelete)
 safeOn('call', conn.onCall)
 safeOn('connection.update', conn.connectionUpdate)
 safeOn('creds.update', conn.credsUpdate)
+wrapSocketHelpers(global.conn)
 isInit = false
 return true
 }
@@ -819,7 +966,7 @@ global.plugins = {}
 async function filesInit() {
 const allFiles = readdirSync(pluginFolder).filter(pluginFilter)
 const skippedFiles = allFiles.filter((f) => isLightDisabled(f))
-if (skippedFiles.length) console.log('[LIGHT] plugins desactivados: ' + skippedFiles.length + ' de ' + allFiles.length)
+if (skippedFiles.length) console.log('[LIGHT] plugins désactivés : ' + skippedFiles.length + ' sur ' + allFiles.length)
 for (const filename of allFiles.filter((f) => !isLightDisabled(f))) {
 try {
 const file = global.__filename(join(pluginFolder, filename))
@@ -840,23 +987,23 @@ if (pluginFilter(filename)) {
 if (isLightDisabled(filename)) return
 const dir = global.__filename(join(pluginFolder, filename), true)
 if (filename in global.plugins) {
-if (existsSync(dir)) conn.logger.info(` SE ACTULIZADO - '${filename}' CON ÉXITO`)
+if (existsSync(dir)) conn.logger.info(` MIS À JOUR - '${filename}' AVEC SUCCÈS`)
 else {
-conn.logger.warn(`SE ELIMINO UN ARCHIVO : '${filename}'`)
+conn.logger.warn(`FICHIER SUPPRIMÉ : '${filename}'`)
 return delete global.plugins[filename]
 }
-} else conn.logger.info(`SE DETECTO UN NUEVO PLUGINS : '${filename}'`)
+} else conn.logger.info(`NOUVEAU PLUGIN DÉTECTÉ : '${filename}'`)
 const err = syntaxerror(readFileSync(dir), filename, {
 sourceType: 'module',
 allowAwaitOutsideFunction: true
 })
-if (err) conn.logger.error(`SE DETECTO UN ERROR DE SINTAXIS | SYNTAX ERROR WHILE LOADING '${filename}'\n${format(err)}`)
+if (err) conn.logger.error(`ERREUR DE SYNTAXE DÉTECTÉE | SYNTAX ERROR WHILE LOADING '${filename}'\n${format(err)}`)
 else {
 try {
 const module = await import(`${global.__filename(dir)}?update=${Date.now()}`)
 global.plugins[filename] = module.default || module
 } catch (e) {
-conn.logger.error(`HAY UN ERROR REQUIERE EL PLUGINS '${filename}\n${format(e)}'`)
+conn.logger.error(`ERREUR LORS DU CHARGEMENT DU PLUGIN '${filename}'\n${format(e)}`)
 } finally {
 global.plugins = Object.fromEntries(Object.entries(global.plugins).sort(([a], [b]) => a.localeCompare(b)))
 }
@@ -934,13 +1081,13 @@ const fileStats = await stat(filePath)
 if (fileStats.mtimeMs < oneHourAgo) {
 try {
 await unlink(filePath)
-console.log(chalk.green(`[🗑️] Pre-key antigua eliminada: ${file}`))
+console.log(chalk.green(`[🗑️] Ancienne pre-key supprimée : ${file}`))
 } catch {}
 } else {
-console.log(chalk.yellow(`[ℹ️] Manteniendo pre-key activa: ${file}`))
+console.log(chalk.yellow(`[ℹ️] Pre-key active conservée : ${file}`))
 }
 }
-console.log(chalk.cyanBright(`[🔵] Sesiones no esenciales eliminadas de ${global.authFile}`))
+console.log(chalk.cyanBright(`[🔵] Sessions non essentielles supprimées de ${global.authFile}`))
 } catch {}
 }
 
@@ -972,7 +1119,7 @@ console.log(chalk.bold.green(`${lenguajeGB.smspurgeOldFiles1()} ${file} ${lengua
 }
 }
 if (SBprekey.length === 0) console.log(chalk.bold.green(lenguajeGB.smspurgeSessionSB1()))
-else console.log(chalk.cyanBright(`[🔵] Pre-keys antiguas eliminadas de sub-bots: ${SBprekey.length}`))
+else console.log(chalk.cyanBright(`[🔵] Anciennes pre-keys supprimées des sous-bots : ${SBprekey.length}`))
 } catch (err) {
 console.log(chalk.bold.red(lenguajeGB.smspurgeSessionSB3() + err))
 }
@@ -983,7 +1130,7 @@ const directories = ['./GataBotSession/', './GataJadiBot/']
 for (const dir of directories) {
 try {
 if (!fs.existsSync(dir)) {
-console.log(chalk.yellow(`[⚠] Carpeta no existe: ${dir}`))
+console.log(chalk.yellow(`[⚠] Dossier inexistant : ${dir}`))
 continue
 }
 const files = await fsPromises.readdir(dir)

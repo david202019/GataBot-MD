@@ -5,12 +5,12 @@ import { webp2png } from '../lib/webp2mp4.js'
 
 let handler = async (m, {conn, args, usedPrefix, command}) => {
 let stiker = false
-let user = global.db.data.users[m.sender]
+let user = global.db.data.users[m.sender] || {}
 let stick = args.join(' ').split('|')
 let f = user.packname || global.packname
 let g = user.packname && user.author ? user.author : user.packname && !user.author ? '' : global.author
-let time = user.lastmining + 10000 //tiempo de espera en min
-if (new Date() - user.lastmiming < 10000) return await conn.reply(m.chat, '*ESPERA UNOS MINUTOS PARA USAR OTRO COMANDO*', m)
+let time = (user.laststicker || 0) + 10000 //tiempo de espera en min
+if (new Date() - (user.laststicker || 0) < 10000) return await conn.reply(m.chat, '*ATTENDS QUELQUES MINUTES AVANT D\'UTILISER UNE AUTRE COMMANDE*', m)
 try {
 let q = m.quoted ? m.quoted : m
 let mime = (q.msg || q).mimetype || q.mediaType || ''
@@ -29,7 +29,7 @@ stiker = await sticker(img, false, f, g)
 } catch (e) {
 console.error(e)
 } finally {
-await conn.reply(m.chat, `${eg}⏳ *CREANDO STICKER, UN MOMENTO...* 🐈`, m)
+await conn.reply(m.chat, `${eg}⏳ *CRÉATION DU STICKER, UN INSTANT...* 🐈`, m)
 if (!stiker) {
 if (/webp/g.test(mime)) out = await webp2png(img)
 else if (/image/g.test(mime)) out = await uploadImage(img)
@@ -40,7 +40,7 @@ stiker = await sticker(false, out, f, g)
 }
 } else if (args[0]) {
 if (isUrl(args[0])) stiker = await sticker(false, args[0], f, g)
-else return m.reply('URL invalido')
+else return m.reply('URL invalide')
 }
 } catch (e) {
 console.error(e)
@@ -61,7 +61,7 @@ isForwarded: false,
 externalAdReply: {
 showAdAttribution: false,
 title: wm,
-body: '😻 𝗦𝘂𝗽𝗲𝗿 𝗚𝗮𝘁𝗮𝗕𝗼𝘁-𝗠𝗗 - 𝗪𝗵𝗮𝘁𝘀𝗔𝗽𝗽 ',
+body: '😻 𝗟𝗯𝗼𝗱𝗶𝘇𝗮/𝗯𝗼𝘁 - 𝗪𝗵𝗮𝘁𝘀𝗔𝗽𝗽 ',
 mediaType: 2,
 sourceUrl: accountsgb,
 thumbnail: imagen1
@@ -73,7 +73,7 @@ thumbnail: imagen1
 else
 throw '╰⊱❗️⊱ *𝙇𝙊 𝙐𝙎𝙊́ 𝙈𝘼𝙇 | 𝙐𝙎𝙀𝘿 𝙄𝙏 𝙒𝙍𝙊𝙉𝙂* ⊱❗️⊱╮\n\n𝙑𝙐𝙀𝙇𝙑𝘼 𝘼 𝙄𝙉𝙏𝙀𝙉𝙏𝘼𝙍 𝙍𝙀𝙎𝙋𝙊𝙉𝘿𝘼 𝘼 𝙐𝙉𝘼 𝙄𝙈𝘼𝙂𝙀𝙉, 𝙑𝙄𝘿𝙀𝙊, 𝙂𝙄𝙁 𝙊 𝙀𝙉𝙇𝘼𝘾𝙀 𝘿𝙀 𝙏𝙄𝙋𝙊 *.jpg* 𝙋𝘼𝙍𝘼 𝙍𝙀𝘼𝙇𝙄𝙕𝘼𝙍 𝙀𝙇 𝙎𝙏𝙄𝘾𝙆𝙀𝙍\n\n𝙏𝙍𝙔 𝘼𝙂𝘼𝙄𝙉 𝙍𝙀𝙎𝙋𝙊𝙉𝘿 𝙏𝙊 𝘼𝙉 𝙄𝙈𝘼𝙂𝙀, 𝙑𝙄𝘿𝙀𝙊, 𝙂𝙄𝙁 𝙊𝙍 𝙇𝙄𝙉𝙆 𝙊𝙁 𝙏𝙔𝙋𝙀 *.jpg* 𝙏𝙊 𝙈𝘼𝙆𝙀 𝙏𝙃𝙀 𝙎𝙏𝙄𝘾𝙆𝙀𝙍'
 }
-user.lastmiming = new Date() * 1
+user.laststicker = new Date() * 1
 }
 handler.help = ['sticker']
 handler.tags = ['sticker']
@@ -91,7 +91,7 @@ hours = hours < 10 ? '0' + hours : hours
 minutes = minutes < 10 ? '0' + minutes : minutes
 seconds = seconds < 10 ? '0' + seconds : seconds
 
-return minutes + ' m y ' + seconds + ' s '
+return minutes + ' min et ' + seconds + ' s '
 }
 
 const isUrl = (text) => {

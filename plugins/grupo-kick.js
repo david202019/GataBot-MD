@@ -1,55 +1,35 @@
-const handler = async (m, {conn, participants, usedPrefix, command, isOwner, isROwner}) => {
-// Lbodiza/bot — le propriétaire contourne le contrôle "restrict" (Dec 2026).
-if (!global.db.data.settings[conn.user.jid].restrict && !isOwner && !isROwner) throw `${lenguajeGB['smsAvisoAG']()}${lenguajeGB['smsSoloOwner']()}`
-let texto = `${lenguajeGB['smskick1']()}${usedPrefix + command} @0*`
-if (!m.mentionedJid[0] && !m.quoted) return m.reply(texto, m.chat, {mentions: conn.parseMention(texto)})
-if (m.mentionedJid.includes(conn.user.jid)) return
-const user = m.mentionedJid[0] ? m.mentionedJid[0] : m.quoted.sender
-const owr = m.chat.split`-`[0]
-let res = await conn.groupParticipantsUpdate(m.chat, [user], 'remove')
-let status = Array.isArray(res) && res[0] ? String(res[0].status || '') : ''
-if (status === '403') return m.reply(`❌ *Je ne peux pas expulser @${user.split('@')[0]} : je dois être admin du groupe.*`, m.chat, {mentions: [user]})
-if (status === '404') return m.reply(`❌ *Personne introuvable : @${user.split('@')[0]} n'est pas dans ce groupe.*`, m.chat, {mentions: [user]})
-return m.reply(`✅ *@${user.split('@')[0]} a été expulsé(e) du groupe.*`, m.chat, {mentions: [user]})
+// Lbodiza/bot — expulser (.5rj / .kick) — Déc 2026 : tout en français + @lid.
+// Gardes : mentionedJid / quoted peuvent être absents, le bot lui-même
+// et les propriétaires ne peuvent pas être expulsés.
+const digitsOf = (v) => String(typeof v === 'string' ? v : (v?.phoneNumber || v?.id || v?.lid || v?.jid || '')).split('@')[0].replace(/[^0-9]/g, '')
+
+const handler = async (m, {conn, usedPrefix, command, isOwner, isROwner}) => {
+  // Le propriétaire contourne le contrôle "restrict" (Dec 2026).
+  if (!global.db.data.settings[conn.user.jid].restrict && !isOwner && !isROwner)
+    return conn.reply(m.chat, `${lenguajeGB['smsAvisoAG']()}${lenguajeGB['smsSoloOwner']()}`, fkontak, m)
+  const p = usedPrefix || '.'
+  const usage = `❓ *EXPULSER — ${p + command} @personne*\n\nMentionne la personne à expulser ou réponds à son message.\nExemple : ${p + command} @personne`
+  const target = (m.mentionedJid && m.mentionedJid[0]) ? String(m.mentionedJid[0]) : (m.quoted && m.quoted.sender ? String(m.quoted.sender) : '')
+  if (!target) return m.reply(usage, m.chat)
+  const digits = digitsOf(target)
+  const botDigits = digitsOf(conn.user?.jid)
+  if (digits && botDigits && digits === botDigits) return
+  const ownerNums = [...(global.owner || [])].map((v) => String(v).replace(/[^0-9]/g, '')).filter(Boolean)
+  if (digits && ownerNums.includes(digits))
+    return m.reply(`❌ *Je ne peux pas expulser le propriétaire du bot.*`, m.chat)
+  let res
+  try {
+    res = await conn.groupParticipantsUpdate(m.chat, [target], 'remove')
+  } catch (e) {
+    return m.reply(`❌ *Impossible d'expulser @${digits} : vérifie que je suis admin du groupe.*`, m.chat, {mentions: [target]})
+  }
+  const status = Array.isArray(res) && res[0] ? String(res[0].status || '') : ''
+  if (status === '403') return m.reply(`❌ *Je ne peux pas expulser @${digits} : je dois être admin du groupe.*`, m.chat, {mentions: [target]})
+  if (status === '404') return m.reply(`❌ *Personne introuvable : @${digits} n'est pas dans ce groupe.*`, m.chat, {mentions: [target]})
+  return m.reply(`✅ *@${digits} a été expulsé(e) du groupe.*`, m.chat, {mentions: [target]})
 }
 handler.command = /^(kick|echar|hechar|sacar|ban|5rj)$/i
 handler.admin = true
 handler.group = true
 handler.botAdmin = true
 export default handler
-
-/*let handler = async (m, { conn, participants, command, usedPrefix }) => { 
-try{
-let texto = `${lenguajeGB['smskick1']()}${usedPrefix + command} @${global.owner[0][0]}*`
-
-if (!global.db.data.settings[conn.user.jid].restrict) return conn.sendButton(m.chat, wm, `${lenguajeGB['smsAvisoAG']()}${lenguajeGB['smsSoloOwner']()}`, null, [[lenguajeGB.smsEncender(), `${usedPrefix}on restringir`]], fkontak, m)
-if (!m.mentionedJid[0] && !m.quoted) return m.reply(texto, m.chat, { mentions: conn.parseMention(texto)}) 
-let user = m.mentionedJid[0] ? m.mentionedJid[0] : m.quoted.sender
-let owr = m.chat.split`-`[0]
-let eliminar = await conn.groupParticipantsUpdate(m.chat, [user], 'remove')
-if (m.message.extendedTextMessage === undefined || m.message.extendedTextMessage === null) return conn.reply(m.chat, texto, fkontak, m) 
-if(m.message.extendedTextMessage.contextInfo.participant !== null && m.message.extendedTextMessage.contextInfo.participant != undefined && m.message.extendedTextMessage.contextInfo.participant !== "") {
-
-var mentioned = m.message.extendedTextMessage.contextInfo.mentionedJid[0] ? m.message.extendedTextMessage.contextInfo.mentionedJid[0] : m.message.extendedTextMessage.contextInfo.participant
-if(conn.user.jid.includes(mentioned)) return conn.reply(m.chat, `${lenguajeGB['smskick1']()}${usedPrefix + command} @${global.owner[0][0]}*`, fkontak, m)
-//let eliminar = await conn.groupParticipantsUpdate(m.chat, [mentioned], 'remove')
-let done = `${lenguajeGB['smsAvisoEG']()}*@${mentioned.split("@")[0]} ${lenguajeGB['smskick2']()}*`
-let err1 = `${lenguajeGB['smsAvisoFG']()}*@${mentioned.split("@")[0]} ${lenguajeGB['smskick3']()}*`
-let err2 = `${lenguajeGB['smsAvisoAG']()}*@${mentioned.split("@")[0]} ${lenguajeGB['smskick4']()}*`
-
-
-if (eliminar[0].status === "200") m.reply(done, m.chat, { mentions: conn.parseMention(done)})  
-else if (eliminar[0].status === "406") m.reply(err1, m.chat, { mentions: conn.parseMention(err1)})   
-else if (eliminar[0].status === "404") m.reply(err2, m.chat, { mentions: conn.parseMention(err2)})  
-else conn.sendButton(m.chat, `\n${wm}`, lenguajeGB['smsMalError3']() + '#report ' + usedPrefix + command, null, [[lenguajeGB.smsMensError1(), `#reporte ${lenguajeGB['smsMensError2']()} *${usedPrefix + command}*`]], m)
-} else if (m.message.extendedTextMessage.contextInfo.mentionedJid != null && m.message.extendedTextMessage.contextInfo.mentionedJid != undefined) return
-} catch (e) {
-await conn.reply(m.chat, `${lenguajeGB['smsMalError3']()}#report ${lenguajeGB['smsMensError2']()} ${usedPrefix + command}\n\n${wm}`, fkontak, m)
-console.log(`❗❗ ${lenguajeGB['smsMensError2']()} ${usedPrefix + command} ❗❗`)
-console.log(e)
-}} 
-handler.help = ['kick']
-handler.tags = ['group']
-handler.command = /^(kick|echar|hechar|sacar|ban)$/i
-handler.admin = handler.group = handler.botAdmin = true
-export default handler*/
