@@ -398,30 +398,13 @@ maxIdleTimeMs: 60000
 
 global.conn = makeWASocket(connectionOptions)
 
-if (!fs.existsSync(`./${global.authFile}/creds.json`)) {
-if (opcion === '2' || methodCode) {
-opcion = '2'
-if (!conn.authState.creds.registered) {
-let addNumber
-if (!!phoneNumber) {
-addNumber = phoneNumber.replace(/[^0-9]/g, '')
-} else {
-do {
-phoneNumber = await question(chalk.bgBlack(chalk.bold.greenBright(mid.phNumber2(chalk))))
-phoneNumber = phoneNumber.replace(/\D/g, '')
-if (!phoneNumber.startsWith('+')) phoneNumber = `+${phoneNumber}`
-} while (!(await isValidPhoneNumber(phoneNumber)))
-rl.close()
-addNumber = phoneNumber.replace(/\D/g, '')
-setTimeout(async () => {
-let codeBot = await conn.requestPairingCode(addNumber)
-codeBot = codeBot?.match(/.{1,4}/g)?.join('-') || codeBot
-console.log(chalk.bold.white(chalk.bgMagenta(mid.pairingCode)), chalk.bold.white(chalk.white(codeBot)))
-}, 2000)
-}
-}
-}
-}
+// Pairing-code linking is handled by requestPairingCodeForBot() below,
+// triggered from connectionUpdate on the `qr` event (Baileys 7.1.1).
+// The old one-shot 2s setTimeout is removed: it only ran in the `else`
+// branch when no phone number was preset, so with global.botNumberCode
+// set it never requested a code at all, and it never retried after
+// reloadHandler recreated the socket.
+if (!fs.existsSync(`./${global.authFile}/creds.json`) && (opcion === '2' || methodCode)) opcion = '2'
 
 conn.isInit = false
 conn.well = false
@@ -479,9 +462,51 @@ console.log('[♻️] Respaldo periódico realizado.')
 5 * 60 * 1000
 )
 
+// Pairing-code linking (Baileys 7.1.1): request the code ONLY when the
+// socket emits `qr` in connection.update — that is the signal the socket
+// is ready (Baileys docs: the `qr` field fires even in pairing-code mode).
+// The old 2-second setTimeout fired on a dead socket and never retried
+// after reloadHandler recreated the socket.
+let pairingCodePrinted = false
+let pairingCodeInFlight = false
+let pairingCodeAttempts = 0
+const MAX_PAIRING_CODE_ATTEMPTS = 5
+
+async function requestPairingCodeForBot() {
+if (pairingCodePrinted || pairingCodeInFlight) return
+if (fs.existsSync(`./${global.authFile}/creds.json`)) return
+if (!methodCode && opcion !== '2') return
+const sock = global.conn
+if (!sock || typeof sock.requestPairingCode !== 'function') {
+console.log('[LINK] requestPairingCode no disponible en este socket')
+return
+}
+if (sock.authState?.creds?.registered) return
+pairingCodeInFlight = true
+pairingCodeAttempts++
+const addNumber = String(global.botNumberCode || phoneNumber || '').replace(/[^0-9]/g, '')
+console.log('[LINK] solicitando codigo de vinculacion, intento ' + pairingCodeAttempts + '/' + MAX_PAIRING_CODE_ATTEMPTS + ' para ' + addNumber)
+try {
+const codeBot = await sock.requestPairingCode(addNumber)
+if (!codeBot) throw new Error('requestPairingCode devolvio vacio')
+const formatted = codeBot.match(/.{1,4}/g)?.join('-') || codeBot
+pairingCodePrinted = true
+process.stdout.write('\n[CÓDIGO DE VINCULACIÓN] ' + formatted + '\n')
+process.stdout.write('WhatsApp > Linked devices > Link with phone number > ' + formatted + '\n\n')
+} catch (e) {
+console.log('[LINK] error al pedir el codigo, intento ' + pairingCodeAttempts + ': ' + (e?.message || e) + ' statusCode=' + (e?.output?.statusCode || e?.output?.payload?.statusCode || 'n/a'))
+} finally {
+pairingCodeInFlight = false
+}
+}
+
 let printingNoConn = false
 async function connectionUpdate(update) {
 const {connection, lastDisconnect, isNewLogin, qr} = update
+if (connection === 'close') {
+const _reason = new Boom(lastDisconnect?.error)?.output?.statusCode
+process.stdout.write('[LINK] desconectado: reason=' + _reason + ' error=' + (lastDisconnect?.error?.message || lastDisconnect?.error || 'n/a') + '\n')
+}
 global.stopped = connection
 if (isNewLogin) conn.isInit = true
 
@@ -504,6 +529,10 @@ global.timestamp.connect = new Date()
 if (global.db.data == null) loadDatabase()
 if ((qr != 0 && qr != undefined) || methodCodeQR) {
 if (opcion == '1' || methodCodeQR) console.log(chalk.bold.yellow(mid.mCodigoQR))
+}
+if (qr && !pairingCodePrinted && pairingCodeAttempts < MAX_PAIRING_CODE_ATTEMPTS) {
+// qr fires even in code mode and means the socket is ready (Baileys docs)
+requestPairingCodeForBot().catch((e) => console.log('[LINK] error inesperado: ' + (e?.message || e)))
 }
 
 if (connection == 'open') {
@@ -541,6 +570,7 @@ console.log(chalk.bold.redBright(lenguajeGB['smsConexiondescon'](reason, connect
 }
 
 process.on('uncaughtException', console.error)
+process.on('unhandledRejection', (e) => console.log('[LINK] unhandledRejection: ' + (e?.message || e)))
 
 let isInit = true
 let handler = await import('./handler.js')
@@ -627,11 +657,154 @@ command: 'serbot'
 }
 }
 
+// LIGHT MODE (Dec 2026, user request: make the bot light, remove useless
+// commands). The loader below only loads core plugins. Everything else —
+// downloaders, games, RPG/economy, adult, AI tools, sub-bot commands,
+// spam/broadcast, shell exec — stays in the repo but is never loaded, so
+// startup is faster, uses less RAM and shows fewer errors. Nothing here
+// touches startup, linking or basic messaging.
+const LIGHT_DISABLED_PREFIXES = [
+'descargas-',
+'descarga-',
+'rpg-',
+'rol-rpg_',
+'fun-',
+'maker-',
+'marker-',
+'jadibot-',
+'buscador-',
+'comandos+18-',
+'prueba',
+'random-'
+]
+const LIGHT_DISABLED_FILES = new Set([
+'_antiArabe.js',
+'_anti-internacional.js',
+'_antiprivado.js',
+'_antitoxic.js',
+'_antitrabas.js',
+'_antiviewonce.js',
+'_antivirus.js',
+'_expired.js',
+'_premium.js',
+'_autoresponder.js',
+'_chatbot.js',
+'_simi.js',
+'_autolevelup.js',
+'_antilink2.js',
+'_dlapk2.js',
+'_porn-detector.js',
+'afk-_afk.js',
+'anonymous_chat.js',
+'anonymous_chat_.js',
+'audio-efectos.js',
+'convertidor-toanime.js',
+'grupo-advertencia.js',
+'grupo-advertencia_eliminar.js',
+'grupo-condicion_user.js',
+'grupo-config_time.js',
+'grupo-destraba.js',
+'grupo-edit_anti_internacional.js',
+'grupo-fantasmas.js',
+'grupo-nsfwHora.js',
+'grupo-restaurarEnlace.js',
+'grupo-kicknum-kicknun.js',
+'herramienta-github-stalk.js',
+'herramienta-save-list.js',
+'herramientas-autoresponder_prompt.js',
+'herramientas-chatGPT.js',
+'herramientas-chatgpt-Voz.js',
+'herramientas-chekresolution.js',
+'herramientas-dallE.js',
+'herramientas-deepseek.js',
+'herramientas-gemini.js',
+'herramientas-geminiimg.js',
+'herramientas-getbio.js',
+'herramientas-hd.js',
+'herramientas-infobin.js',
+'herramientas-inspect.js',
+'herramientas-morce.js',
+'herramientas-nowa.js',
+'herramientas-obfuscator.js',
+'herramientas-spamwa.js',
+'herramientas-ssweb.js',
+'herramientas-subirestado.js',
+'herramientas-whatmusic.js',
+'info-creadora.js',
+'info-cuentas-oficiales.js',
+'info-dashboard.js',
+'info-donar.js',
+'info-grupos-lista.js',
+'info-gruposofc.js',
+'info-instalar_GataBot.js',
+'info-sc.js',
+'info-speedtest.js',
+'info-terminos, condiciones y privacidad.js',
+'lista-advertidos.js',
+'lista-bloqueados.js',
+'lista-chats_baneados.js',
+'lista-pareja.js',
+'lista-premium.js',
+'lista-usuarios_baneados.js',
+'menu-audios.js',
+'multi-menu.js',
+'propietario(a)-add_vip.js',
+'propietario(a)-autoadmin.js',
+'propietario(a)-añadir -Diamantes.js',
+'propietario(a)-añadir -Exp.js',
+'propietario(a)-añadir-GataCoins.js',
+'propietario(a)-añadir-Tokens.js',
+'propietario(a)-boost.js',
+'propietario(a)-broadcast-chats_grupales.js',
+'propietario(a)-broadcast-chats_privados.js',
+'propietario(a)-broadcast_totales.js',
+'propietario(a)-clearallsession.js',
+'propietario(a)-creargc.js',
+'propietario(a)-del_vip.js',
+'propietario(a)-eliminar-Diamantes.js',
+'propietario(a)-eliminar-Exp.js',
+'propietario(a)-eliminar-GataCoins.js',
+'propietario(a)-exec.js',
+'propietario(a)-exec2.js',
+'propietario(a)-fetch_get.js',
+'propietario(a)-join.js',
+'propietario(a)-leavegc.js',
+'propietario(a)-notificar.js',
+'propietario(a)-notificar2.js',
+'propietario(a)-reiniciar-usuario.js',
+'propietario(a)-reporte.js',
+'propietario(a)-settppbot.js',
+'propietario(a)-update.js',
+'reporte-conversacion.js',
+'respuesta-reporte.js',
+'scraper.js',
+'so-a.js',
+'so-lista.js',
+'sticker-alimentar.js',
+'sticker-circulo.js',
+'sticker-dado.js',
+'sticker-kiss.js',
+'sticker-pat.js',
+'sticker-pet.js',
+'sticker-removebg.js',
+'sticker-slap.js',
+'sticker-smeme.js',
+'sticker-stickerfilter.js',
+'sticker-stickermarker.js'
+])
+function isLightDisabled(filename) {
+if (LIGHT_DISABLED_FILES.has(filename)) return true
+return LIGHT_DISABLED_PREFIXES.some((p) => filename.startsWith(p))
+}
+
 const pluginFolder = global.__dirname(join(__dirname, './plugins/index'))
 const pluginFilter = (filename) => /\.js$/.test(filename)
 global.plugins = {}
 async function filesInit() {
-for (const filename of readdirSync(pluginFolder).filter(pluginFilter)) {
+const allFiles = readdirSync(pluginFolder).filter(pluginFilter)
+const skippedFiles = allFiles.filter((f) => isLightDisabled(f))
+if (skippedFiles.length) console.log('[LIGHT] plugins desactivados: ' + skippedFiles.length + ' de ' + allFiles.length)
+for (const filename of allFiles.filter((f) => !isLightDisabled(f))) {
 try {
 const file = global.__filename(join(pluginFolder, filename))
 const module = await import(file)
@@ -648,6 +821,7 @@ filesInit()
 
 global.reload = async (_ev, filename) => {
 if (pluginFilter(filename)) {
+if (isLightDisabled(filename)) return
 const dir = global.__filename(join(pluginFolder, filename), true)
 if (filename in global.plugins) {
 if (existsSync(dir)) conn.logger.info(` SE ACTULIZADO - '${filename}' CON ÉXITO`)
