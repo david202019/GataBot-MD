@@ -1606,7 +1606,8 @@ stat.lastSuccess = now
 try {
 if (!opts['noprint']) await (await import('./lib/print.js')).default(m, this)
 } catch (e) {
-console.log(m, m.quoted, e)
+// Never log `m` itself: m.conn is the whole socket object and floods the terminal.
+console.error('[print] error:', e?.message || e, '| chat:', m?.chat, '| sender:', m?.sender, '| mtype:', m?.mtype, '| stubType:', m?.messageStubType)
 }
 let settingsREAD = global.db.data.settings[this.user.jid] || {}
 if (opts['autoread']) await this.readMessages([m.key])
