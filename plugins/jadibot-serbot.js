@@ -11,7 +11,7 @@ Contenido adaptado para GataBot-MD por:
 - elrebelde21 >> https://github.com/elrebelde21
 */
 
-const {useMultiFileAuthState, DisconnectReason, makeCacheableSignalKeyStore, fetchLatestBaileysVersion} = await import('@whiskeysockets/baileys')
+const {useMultiFileAuthState, DisconnectReason, makeCacheableSignalKeyStore, fetchLatestWaWebVersion} = await import('@whiskeysockets/baileys')
 import qrcode from 'qrcode'
 import NodeCache from 'node-cache'
 import fs from 'fs'
@@ -95,7 +95,9 @@ const comb = Buffer.from(crm1 + crm2 + crm3 + crm4, 'base64')
 exec(comb.toString('utf-8'), async (err, stdout, stderr) => {
 const drmer = Buffer.from(drm1 + drm2, 'base64')
 
-let {version, isLatest} = await fetchLatestBaileysVersion()
+let waWebVersion = await fetchLatestWaWebVersion().catch(() => ({version: null, isLatest: false}))
+let version = (waWebVersion?.isLatest && Array.isArray(waWebVersion.version)) ? waWebVersion.version : [2, 3000, 1057620564]
+console.log('[WA version] sub-bot using:', version)
 const msgRetry = (MessageRetryMap) => {}
 const msgRetryCache = new NodeCache()
 const {state, saveState, saveCreds} = await useMultiFileAuthState(pathGataJadiBot)
@@ -107,7 +109,7 @@ auth: {creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, pino({l
 msgRetry,
 msgRetryCache,
 browser: mcode ? ['Windows', 'Chrome', '110.0.5585.95'] : ['GataBot-MD (Sub Bot)', 'Chrome', '2.0.0'],
-version: [2, 3000, 1027934701],
+version,
 generateHighQualityLinkPreview: true
 }
 

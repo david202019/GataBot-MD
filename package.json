@@ -28,8 +28,11 @@
     "url": "https://github.com/GataNina-Li/GataBot-MD/issues"
   },
   "license": "GPL-3.0-or-later",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "dependencies": {
-    "@whiskeysockets/baileys": "github:gatanina-li/baileys",
+    "@whiskeysockets/baileys": "7.1.1",
     "@bochilteam/scraper": "^5.0.1",
     "@brandond/findthelyrics": "^2.0.5",
     "@green-code/music-track-data": "^2.0.3",
@@ -47,6 +50,7 @@
     "cfonts": "^3.3.0",
     "chalk": "^5.4.1",
     "cheerio": "1.0.0-rc.12",
+    "jimp": "0.22.12",
     "countries-and-timezones": "3.6.0",
     "express": "^4.17.3",
     "file-type": "^17.1.1",

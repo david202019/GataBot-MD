@@ -49,6 +49,7 @@ makeInMemoryStore,
 DisconnectReason,
 useMultiFileAuthState,
 MessageRetryMap,
+fetchLatestWaWebVersion,
 fetchLatestBaileysVersion,
 makeCacheableSignalKeyStore,
 jidNormalizedUser
@@ -281,7 +282,37 @@ const {state, saveState, saveCreds} = await useMultiFileAuthState(global.authFil
 const msgRetryCounterMap = new Map()
 const msgRetryCounterCache = new NodeCache({stdTTL: 0, checkperiod: 0})
 const userDevicesCache = new NodeCache({stdTTL: 0, checkperiod: 0})
-const {version} = await fetchLatestBaileysVersion()
+// WhatsApp Web version (405 fix, Dec 2026): WhatsApp rejects old WA Web
+// builds with 405 before any QR / pairing code can appear. The old code
+// fetched a version and then never used it, while connectionOptions pinned
+// [2, 3000, 1033959288] from 2024. Resolve the version live, and NEVER
+// silently fall back to a stale bundled version: the fetch helpers never
+// throw, they return the bundled version with isLatest:false on failure.
+// Pinned fallback below is Baileys' bundled version verified 2026-12-07
+// from WhiskeySockets/Baileys master (src/Defaults/baileys-version.json):
+// [2, 3000, 1057620564] — newer than 2.3000.1056616254, which WhatsApp
+// accepted on 2026-12-01, and newer than 2.3000.1043857760, which
+// WhatsApp has rejected with 405 since 2026-11-30.
+const FALLBACK_WA_VERSION = [2, 3000, 1057620564]
+let version = FALLBACK_WA_VERSION
+try {
+const waWeb = await fetchLatestWaWebVersion()
+console.log('[WA version] fetchLatestWaWebVersion:', waWeb?.version, 'isLatest:', waWeb?.isLatest)
+if (waWeb?.isLatest && Array.isArray(waWeb.version)) {
+version = waWeb.version
+} else {
+const baileysVer = await fetchLatestBaileysVersion()
+console.log('[WA version] fetchLatestBaileysVersion:', baileysVer?.version, 'isLatest:', baileysVer?.isLatest)
+if (baileysVer?.isLatest && Array.isArray(baileysVer.version)) {
+version = baileysVer.version
+} else {
+console.log('[WA version] live fetch failed, using pinned fallback:', FALLBACK_WA_VERSION)
+}
+}
+} catch (e) {
+console.log('[WA version] fetch failed, using pinned fallback:', FALLBACK_WA_VERSION, e?.message || e)
+}
+console.log('[WA version] using:', version)
 let phoneNumber = global.botNumberCode
 const methodCodeQR = process.argv.includes('qr')
 const methodCode = !!phoneNumber || process.argv.includes('code')
@@ -360,7 +391,7 @@ msgRetryCounterCache: msgRetryCounterCache || new Map(),
 userDevicesCache: userDevicesCache || new Map(),
 defaultQueryTimeoutMs: undefined,
 cachedGroupMetadata: (jid) => global.conn?.chats?.[jid] ?? {},
-version: [2, 3000, 1033959288],
+version,
 keepAliveIntervalMs: 55000,
 maxIdleTimeMs: 60000
 }
